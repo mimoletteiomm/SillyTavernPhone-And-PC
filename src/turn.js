@@ -11,7 +11,7 @@ import { changed, chatCharacters, commitPending, ctx, findGroup, isFree, isUser,
 import { cardFor } from './context.js';
 import { updateInjection } from './inject.js';
 import { llm } from './llm.js';
-import { currentBlock, ensureSchedule, prepareFreeCard, realismNote, realisticOn, replyDelay, trimReply } from './realism.js';
+import { currentBlock, ensureSchedule, prepareFreeCard, realismNote, realisticOn, replyDelay } from './realism.js';
 import { APP_NAMES, hasTags } from './parse.js';
 import { ui } from './ui/state.js';
 import { sameName } from './util.js';
@@ -229,8 +229,7 @@ async function answer(target, what, sentIds) {
         return;
     }
     ui.typing = null;
-    const mes = note ? trimReply(reply.mes) : reply.mes;
-    await pushMessage({ ...speakerFor(group ? (group.members[0] ?? target.contact) : target.contact), is_user: false, mes, extra: { stp_reply: target } });
+    await pushMessage({ ...speakerFor(group ? (group.members[0] ?? target.contact) : target.contact), is_user: false, mes: reply.mes, extra: { stp_reply: target } });
 }
 
 /** Sends the answers whose time has come (called on a timer). */

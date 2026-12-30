@@ -41,19 +41,28 @@ export function currentBlock(name, date = new Date()) {
     return null;
 }
 
+/** Creates a contact's daily routine and texting style, on the first message to them. */
 export async function ensureSchedule(name) {
     const st = state();
     st.schedules ??= {};
-    if (st.schedules[norm(name)]) return;
+    st.styles ??= {};
+    const key = norm(name);
+    if (st.schedules[key] && st.styles[key]) return;
     await prepareFreeCard(name);
     const card = freeSession() ? freeCardText(name, fullCard(name) ?? '') : fullCard(name);
-    const raw = await llm(`[OOC: Write ${name}'s usual daily routine, fitting who they are and the current world.${card ? `\n${card}` : ''}\nCover the whole 24 hours, sleep included. Answer with JSON only: {"blocks":[{"from":"07:00","to":"08:00","activity":"short description","status":"online, idle, busy or offline"}]}. Sleeping is offline.]`, { maxTokens: 900 });
-    const blocks = (parseJson(raw)?.blocks ?? []).map(b => ({
+    const raw = await llm(`[OOC: For ${name}, write (1) how they text and (2) their usual daily routine, fitting who they are and the current world.${card ? `\n${card}` : ''}
+"style" covers: slang or formal, spelling mistakes, punctuation and capitals, abbreviations, emojis, whether they send photos or voice messages, short or long messages, one at a time or several in a row, how fast they engage.
+The routine covers the whole 24 hours, sleep included. Sleeping is offline.
+Answer with JSON only: {"style":"a few sentences","blocks":[{"from":"07:00","to":"08:00","activity":"short description","status":"online, idle, busy or offline"}]}]`, { maxTokens: 1200 });
+    const data = parseJson(raw);
+    const style = String(data?.style ?? '').trim();
+    const blocks = (data?.blocks ?? []).map(b => ({
         from: minutes(b.from), to: minutes(b.to), activity: String(b.activity ?? '').slice(0, 80),
         status: STATUSES.includes(norm(b.status)) ? norm(b.status) : 'online',
     })).filter(b => b.from !== null && b.to !== null);
-    if (!blocks.length) return; // try again next time
-    st.schedules[norm(name)] = blocks;
+    // Anything already there (maybe edited by the user) is kept.
+    if (blocks.length) st.schedules[key] ??= blocks;
+    if (style) st.styles[key] ??= style;
     saveState();
 }
 
@@ -69,17 +78,10 @@ export function replyDelay(block, random = Math.random) {
 
 export function realismNote(name) {
     const b = currentBlock(name);
+    const style = state().styles?.[norm(name)];
     const time = new Date().toTimeString().slice(0, 5);
-    return `[Realism, overrides anything above: it is ${time}.${b ? ` ${name} is currently: ${b.activity}.` : ''} Reply the way a real person texts: ONE short message, about as long as what you received. A "hi" gets a few words. A second message only if truly needed, never more. No speeches, no narration.]`;
-}
-
-/** At most two bubbles, however the model wrote them. */
-export function trimReply(mes) {
-    let count = 0;
-    return String(mes).replace(/<(sms|text)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi, (_, tag, attrs, body) => {
-        if (++count > 2) return '';
-        return `<${tag}${attrs}>${body.trim().replace(/\s*\n+\s*/g, ' ')}</${tag}>`;
-    }).replace(/(<\/(?:sms|text)>)\s*(?=<)/gi, '$1\n').trim();
+    return `[Realism, overrides anything above: it is ${time}.${b ? ` ${name} is currently: ${b.activity}.` : ''}${style ? `\nHow ${name} texts, follow it closely: ${style}` : ''}
+Reply like a real person on their phone, not like a story: no narration, no speeches. How many messages, how long and in what tone depend on this style, on what they are doing right now and on what was sent. Put each separate message on its own line. To send a photo: <sms from="${name}" image="what it shows">optional caption</sms>.]`;
 }
 
 export function realisticOn() {

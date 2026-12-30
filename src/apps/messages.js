@@ -1,5 +1,5 @@
 import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, freeBook, newWorld, deleteWorld, saveSettings } from '../core.js';
-import { currentBlock, realisticOn, STATUS_LABEL } from '../realism.js';
+import { currentBlock, ensureSchedule, realisticOn, STATUS_LABEL } from '../realism.js';
 import { autoImages } from '../images.js';
 import { isInstant, isPhoneOnly, rememberContact, sendTurn } from '../turn.js';
 import { updateInjection } from '../inject.js';
@@ -131,11 +131,13 @@ function realismCard() {
         <span class="stp-mode-icon"><i class="fa-solid fa-clock"></i></span>
         <span class="stp-row-main">
             <span class="stp-row-title">Realistic replies</span>
-            <span class="stp-row-sub">Short answers, when they are available</span>
+            <span class="stp-row-sub">Their own style and daily routine</span>
         </span>
         <span class="stp-switch ${on ? 'stp-on' : ''}"><i></i></span>
     </button>`;
 }
+
+const clockOf = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 function openWorld(id, edit) {
     setFree(true, id);
@@ -271,10 +273,23 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
     const block = !group && realisticOn() ? currentBlock(contact) : null;
     const status = block ? `<small class="stp-muted">${STATUS_LABEL[block.status]} · ${esc(block.activity)}</small>` : '';
     const head = title ?? `<span class="stp-thread-head">${threadAvatar(contact, 'sm')}<span>${esc(contact)}</span>${status}${group ? `<small class="stp-muted">${esc(group.members.join(', '))}</small>` : ''}</span>`;
-    const actions = (app === 'messages' ? iconBtn('fa-solid fa-phone', 'msg-call', `Call ${contact}`, `data-contact="${esc(contact)}"`) : '')
+    const personal = app === 'messages' && !group;
+    const styleKey = `style:${norm(contact)}`;
+    const routine = (state().schedules?.[norm(contact)] ?? [])
+        .map(b => `<div class="stp-muted stp-small">${clockOf(b.from)}–${clockOf(b.to)} · ${STATUS_LABEL[b.status]} · ${esc(b.activity)}</div>`).join('');
+    const styleCard = personal && ui.params.showStyle ? `<div class="stp-card stp-form">
+        <label>How ${esc(contact)} texts</label>
+        <textarea class="stp-input stp-textarea" rows="6" data-draft="${esc(styleKey)}" placeholder="Created with your first message. You can also write it yourself.">${esc(ui.drafts[styleKey] ?? state().styles?.[norm(contact)] ?? '')}</textarea>
+        <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="style-save" data-contact="${esc(contact)}">Save</button>
+        <button class="stp-btn stp-btn-soft stp-btn-sm" data-act="style-redo" data-contact="${esc(contact)}">Create again</button>
+        ${routine ? `<label>Daily routine</label>${routine}` : ''}
+    </div>` : '';
+    const actions = (personal ? iconBtn('fa-solid fa-id-card', 'style-toggle', 'Texting style and routine') : '')
+        + (app === 'messages' ? iconBtn('fa-solid fa-phone', 'msg-call', `Call ${contact}`, `data-contact="${esc(contact)}"`) : '')
         + iconBtn('fa-regular fa-trash-can', 'msg-delete-thread', 'Delete conversation', `data-app="${app}" data-contact="${esc(contact)}"`);
     return `${header(head, { actions })}
         <div class="stp-scroll stp-thread" data-scroll="${esc(key)}" ${accent ? `style="--bubble-out:${accent}"` : ''}>
+            ${styleCard}
             ${rows || typing ? '' : `<div class="stp-thread-intro">${avatar(contact, 'xl')}<div class="stp-thread-intro-name">${esc(contact)}</div><div class="stp-muted">Say hi 👋</div></div>`}${rows}${typing}
         </div>
         ${photoMode ? `<div class="stp-attach-bar"><i class="fa-solid fa-camera"></i>${input(`${key}:image`, 'Describe the photo you\'re sending…')}</div>` : ''}
@@ -318,6 +333,33 @@ export default {
         return renderList();
     },
     actions: {
+        'style-toggle': () => {
+            ui.params.showStyle = !ui.params.showStyle;
+            changed();
+        },
+        'style-save': el => {
+            const key = norm(el.dataset.contact);
+            const text = ui.drafts[`style:${key}`];
+            if (text !== undefined) (state().styles ??= {})[key] = String(text).trim();
+            delete ui.drafts[`style:${key}`];
+            ui.params.showStyle = false;
+            saveState();
+            changed();
+        },
+        'style-redo': async el => {
+            const name = el.dataset.contact;
+            delete (state().styles ?? {})[norm(name)];
+            delete (state().schedules ?? {})[norm(name)];
+            delete ui.drafts[`style:${norm(name)}`];
+            toastr.info('Creating...', 'Messages');
+            try {
+                await ensureSchedule(name);
+                saveState();
+            } catch (e) {
+                toastr.error(String(e?.message ?? e), 'Messages');
+            }
+            changed();
+        },
         'realism-toggle': () => {
             settings().realistic = !realisticOn();
             // Anything still waiting goes out now.
