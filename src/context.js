@@ -2,7 +2,7 @@
 // - "fresh": the chat has no intro message → only the character card, nothing else
 // - "intro": only the intro message so far → the card plus that intro
 // - "story": an ongoing chat → the card plus the chat so far
-import { chatCharacters, ctx, introMessages, isUser, persona, settings, userName } from './core.js';
+import { chatCharacters, ctx, freeSession, introMessages, isUser, persona, settings, userName } from './core.js';
 import { sameName } from './util.js';
 
 const CARD_LIMIT = 2000;
@@ -67,7 +67,17 @@ export function storyContext(focus = null) {
     return focus && isUser(focus) ? `${personaFor()}\n${base}` : base;
 }
 
+/** What a free-mode phone knows about its world. */
+export function freeWorld() {
+    const world = String(freeSession()?.world ?? '').trim();
+    return `[This phone is not tied to any story chat. ${world ? `The world and situation, as ${userName()} describes it: ${world}` : 'No world is described: keep to what the character cards say.'}]`;
+}
+
 function storyBase(focus) {
+    if (freeSession()) {
+        const card = focus && !isUser(focus) ? cardFor(focus) : null;
+        return [freeWorld(), card].filter(Boolean).join('\n');
+    }
     const stage = chatStage();
     if (stage === 'story') {
         return `[Story context: use the character card(s) and everything that has happened in the chat so far, especially the most recent events.${ignoringIntro() ? ' The chat\'s intro/opening message is NOT part of the story — ignore it and anything only it established.' : ''}]`;

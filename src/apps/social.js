@@ -1,4 +1,4 @@
-import { avatarUrl, cast, changed, isUser, liveItems, queueItem, saveState, settings, state, userName } from '../core.js';
+import { avatarUrl, cast, changed, isUser, liveItems, queueItem, saveState, settings, state, userName, ctx } from '../core.js';
 import { addComment, commentCount, commentsOnMyPost, generateComments, threadOf } from '../comments.js';
 import { isInstant } from '../turn.js';
 import { deleteButton, deletePostItem } from '../deletions.js';
@@ -356,7 +356,7 @@ export const socialActions = {
         if (isInstant()) {
             // Posting doesn't need a chat reply: it goes live now and people start commenting.
             item.status = 'sent';
-            item.sentAtLen = (SillyTavern.getContext().chat ?? []).length;
+            item.sentAtLen = (ctx().chat ?? []).length;
             item.time = Date.now();
             saveState();
             updateInjection();

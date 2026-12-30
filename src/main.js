@@ -1,7 +1,7 @@
 // Wires everything together: SillyTavern events, the generation interceptor,
 // the slash command and the public API for other extensions.
 import { ALL_APPS } from './apps/index.js';
-import { changed, commitPending, ctx, hasChat, loadPersonaModule, pruneAfterDelete, reanchor, registerPersona, settings, state } from './core.js';
+import { changed, commitPending, ctx, hasChat, isFree, loadPersonaModule, onFreeMessage, setFree, pruneAfterDelete, reanchor, registerPersona, settings, state } from './core.js';
 import { checkDeliveries } from './derived.js';
 import { adoptChatImage, autoImages, generateImage, registerImageProvider, unregisterImageProvider } from './images.js';
 import { updateInjection } from './inject.js';
@@ -21,7 +21,18 @@ import { applyChatHiding, currentContact, isPhoneOnly, setPhoneOnly } from './tu
 import { maybeSpam } from './apps/extras.js';
 import { debounce, norm, sameName } from './util.js';
 
+/** Anything happening in the real chat takes the phone back to it. */
+function leaveFree() {
+    if (!isFree()) return;
+    setFree(false);
+    resetUi();
+    ui.typing = null;
+    updateInjection();
+    changed();
+}
+
 function onChatChanged() {
+    setFree(false);
     resetUi();
     ui.typing = null;
     if (hasChat()) registerPersona();
@@ -37,6 +48,7 @@ function onChatChanged() {
 
 /** Switching personas signs the phone in as the new one. */
 function onPersonaChanged() {
+    leaveFree();
     if (!hasChat()) return;
     // SillyTavern updates the name a moment after the event.
     setTimeout(() => {
@@ -75,6 +87,7 @@ function onMessage(mesId, { notify = true, reanchorAfter = true } = {}) {
 
 globalThis.stPhoneGenerateInterceptor = async function (chat, _contextSize, _abort, type) {
     try {
+        if (type !== 'quiet') leaveFree();
         if (!settings().enabled || !hasChat()) return;
         // Phone requests can leave the intro message out (this prompt only; the chat is untouched).
         if (type === 'quiet' && isPhoneRequest() && ignoringIntro() && Array.isArray(chat)) {
@@ -117,9 +130,15 @@ function registerEvents() {
     const c = ctx();
     const ev = c.eventTypes ?? c.event_types;
     const on = (name, fn) => name && c.eventSource.on(name, fn);
+    // For events about messages of the real chat.
+    const onChat = (name, fn) => on(name, (...args) => {
+        leaveFree();
+        fn(...args);
+    });
+    onFreeMessage(id => onMessage(id));
     on(ev.CHAT_CHANGED, onChatChanged);
     on(ev.PERSONA_CHANGED, onPersonaChanged);
-    on(ev.MESSAGE_RECEIVED, (id, type) => {
+    onChat(ev.MESSAGE_RECEIVED, (id, type) => {
         ui.typing = null;
         onMessage(id);
         commentOnPostedItems();
@@ -127,12 +146,12 @@ function registerEvents() {
     });
     on(ev.GENERATION_ENDED, stopTyping);
     on(ev.GENERATION_STOPPED, stopTyping);
-    on(ev.CHARACTER_MESSAGE_RENDERED, id => onMessage(id));
-    on(ev.MESSAGE_SENT, id => onMessage(id, { notify: false }));
-    on(ev.MESSAGE_EDITED, id => onMessage(id));
-    on(ev.MESSAGE_UPDATED, id => onMessage(id));
-    on(ev.MESSAGE_SWIPED, id => onMessage(id, { reanchorAfter: false }));
-    on(ev.MESSAGE_DELETED, newLength => {
+    onChat(ev.CHARACTER_MESSAGE_RENDERED, id => onMessage(id));
+    onChat(ev.MESSAGE_SENT, id => onMessage(id, { notify: false }));
+    onChat(ev.MESSAGE_EDITED, id => onMessage(id));
+    onChat(ev.MESSAGE_UPDATED, id => onMessage(id));
+    onChat(ev.MESSAGE_SWIPED, id => onMessage(id, { reanchorAfter: false }));
+    onChat(ev.MESSAGE_DELETED, newLength => {
         if (!hasChat()) return;
         pruneAfterDelete(Number(newLength));
         updateInjection();

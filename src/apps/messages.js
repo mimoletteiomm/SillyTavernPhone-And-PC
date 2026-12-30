@@ -1,4 +1,4 @@
-import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName } from '../core.js';
+import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, saveSettings } from '../core.js';
 import { autoImages } from '../images.js';
 import { isInstant, isPhoneOnly, rememberContact, sendTurn } from '../turn.js';
 import { updateInjection } from '../inject.js';
@@ -105,7 +105,8 @@ function renderList() {
         </div>` : '';
     return `${header('Messages', { large: true, actions: iconBtn('fa-solid fa-user-group', 'msg-group-toggle', 'New group') + iconBtn('fa-solid fa-pen-to-square', 'msg-new-toggle', 'New message') })}
         <div class="stp-scroll" data-scroll="messages">
-            ${modeCard()}
+            ${freeCard()}
+            ${freeSession() ? '' : modeCard()}
             ${newForm}
             ${groupForm}
             ${list.length ? `<div class="stp-list">${threadRows(list, 'messages')}</div>` : empty('fa-regular fa-comments', 'No messages yet', `When someone texts ${esc(userName())}, it shows up here.`)}
@@ -118,6 +119,25 @@ export function splitView(list, main, icon, placeholder) {
     return `<div class="stp-split">
         <div class="stp-pane-list">${list}</div>
         <div class="stp-pane-main">${main || `<div class="stp-pane-empty"><i class="${icon}"></i><span>${esc(placeholder)}</span></div>`}</div>
+    </div>`;
+}
+
+/** Free mode: a phone of its own, away from the roleplay. */
+export function freeCard() {
+    const session = freeSession();
+    const toggle = `<button class="stp-mode-card ${session ? 'stp-on' : ''}" data-act="free-toggle">
+        <span class="stp-mode-icon"><i class="fa-solid fa-earth-europe"></i></span>
+        <span class="stp-row-main">
+            <span class="stp-row-title">Free mode</span>
+            <span class="stp-row-sub">${session ? 'Not linked to your roleplay' : 'A separate phone with your own world'}</span>
+        </span>
+        <span class="stp-switch ${session ? 'stp-on' : ''}"><i></i></span>
+    </button>`;
+    if (!session) return toggle;
+    return `${toggle}<div class="stp-card stp-form">
+        <label>Your world</label>
+        <textarea class="stp-input stp-textarea" rows="4" data-draft="free:world" placeholder="e.g. We are in high school, it is winter...">${esc(ui.drafts['free:world'] ?? session.world)}</textarea>
+        <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="free-world">Save world</button>
     </div>`;
 }
 
@@ -257,6 +277,22 @@ export default {
         return renderList();
     },
     actions: {
+        'free-toggle': () => {
+            setFree(!freeSession());
+            delete ui.drafts['free:world'];
+            ui.typing = null;
+            updateInjection();
+            navigate('messages');
+        },
+        'free-world': () => {
+            const session = freeSession();
+            if (!session) return;
+            session.world = String(ui.drafts['free:world'] ?? session.world).trim();
+            delete ui.drafts['free:world'];
+            saveSettings();
+            changed();
+            toastr.success('World saved.', 'Free mode');
+        },
         'msg-open': el => navigate(el.dataset.app || 'messages', 'thread', { contact: el.dataset.contact }),
         'msg-send': el => sendText(el.dataset.app, el.dataset.contact, false),
         'msg-send-now': el => sendText(el.dataset.app, el.dataset.contact, true),

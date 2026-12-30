@@ -1,8 +1,8 @@
 // One place every phone generation goes through: replies to texts, peeks, feeds,
 // shops… Uses SillyTavern's current connection, or a Connection Manager profile
 // picked for the phone (e.g. a faster/cheaper model) with a prompt we build here.
-import { PROMPT_KEY, chatCharacters, ctx, persona as currentPersona, settings, userName } from './core.js';
-import { cardFor, ignoringIntro, introMessages } from './context.js';
+import { PROMPT_KEY, chatCharacters, ctx, freeSession, persona as currentPersona, settings, userName } from './core.js';
+import { cardFor, freeWorld, ignoringIntro, introMessages } from './context.js';
 import { guidanceFor } from './guide.js';
 import { sameName } from './util.js';
 
@@ -38,6 +38,7 @@ function buildMessages(prompt) {
     const system = [
         `You are continuing an interactive roleplay with ${userName()}. Write only for the other characters, never for ${userName()}. Stay in character and keep the established tone and setting.`,
         ...cards,
+        freeSession() ? freeWorld() : '',
         persona ? `<${userName()}'s persona>\n${persona}\n</${userName()}'s persona>` : '',
         phone,
     ].filter(Boolean).join('\n\n');
@@ -112,13 +113,21 @@ async function waitForChat(maxMs = 180e3) {
  * @param {object} [opts]
  */
 export function llm(prompt, opts = {}) {
+    // An answer must never land somewhere else than where it was asked for.
+    const where = freeSession();
+    const check = () => {
+        if (freeSession() !== where) throw new Error('Cancelled: you switched between free mode and the roleplay.');
+    };
     const run = queue.then(async () => {
         await waitForChat();
+        check();
         // The user's steering (facts, a one-off direction) goes last, where it weighs most.
         const steer = guidanceFor();
         const full = steer ? `${prompt}\n\n${steer}` : prompt;
         try {
-            return await withRetries(() => generate(full, opts));
+            const out = await withRetries(() => generate(full, opts));
+            check();
+            return out;
         } finally {
             // A short breather between requests, so bursts (Snoop, feeds…) don't trip rate limits.
             await sleep(500);
@@ -194,6 +203,8 @@ async function generateRaw(prompt, { asCharacter = null, maxTokens = null } = {}
             console.warn('[Phone] streamed request failed; trying a quiet prompt', e);
         }
     }
+    // SillyTavern's quiet prompts include the open chat, which free mode must not see.
+    if (freeSession()) return stripReasoning(await c.generateRaw({ prompt: buildMessages(prompt), responseLength: tokens }));
     let forceChId = null;
     if (c.groupId && asCharacter) {
         const idx = c.characters.findIndex(x => sameName(x.name, asCharacter));

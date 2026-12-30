@@ -7,7 +7,7 @@
 //
 // Phone-only roleplay always delivers instantly and asks the model to keep the
 // whole story on the phone.
-import { changed, chatCharacters, commitPending, ctx, findGroup, isUser, money, nextId, pendingItems, promptText, queueItem, saveState, settings, state, sub, userName, isChatCharacter } from './core.js';
+import { changed, chatCharacters, commitPending, ctx, findGroup, isFree, isUser, money, nextId, pendingItems, promptText, queueItem, saveState, settings, state, sub, userName, isChatCharacter } from './core.js';
 import { cardFor } from './context.js';
 import { updateInjection } from './inject.js';
 import { llm } from './llm.js';
@@ -20,7 +20,7 @@ export function isPhoneOnly() {
 }
 
 export function isInstant() {
-    return isPhoneOnly() || settings().textDelivery !== 'next';
+    return isFree() || isPhoneOnly() || settings().textDelivery !== 'next';
 }
 
 /** SillyTavern is busy generating a reply. */
@@ -156,6 +156,7 @@ export function speakerFor(contact) {
 
 /** Phone messages stay in the chat (they're the context) but can be hidden from view. */
 export function applyChatHiding() {
+    if (isFree()) return;
     const hide = settings().enabled && settings().hidePhoneInChat;
     const chat = ctx().chat ?? [];
     document.querySelectorAll('#chat .mes[mesid]').forEach(el => {

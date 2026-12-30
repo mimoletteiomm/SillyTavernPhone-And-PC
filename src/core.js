@@ -6,7 +6,65 @@ export const MODULE = 'st_phone';
 export const META_KEY = 'st_phone';
 export const PROMPT_KEY = 'st_phone_context';
 
-export const ctx = () => SillyTavern.getContext();
+// ---------------------------------------------------------------------------
+// Free mode: a phone that isn't tied to any chat. It has its own message log and
+// data (one per persona, kept in the extension settings), so nothing it does
+// reaches the roleplay. Everything else just sees a different context.
+// ---------------------------------------------------------------------------
+let free = null; // the open free session, or null when the phone follows the chat
+let freeHook = () => {};
+
+export const ctx = () => (free ? freeContext() : SillyTavern.getContext());
+
+export const freeSession = () => free;
+export const isFree = () => !!free;
+
+/** Called for every message a free session adds (instead of SillyTavern's events). */
+export function onFreeMessage(fn) {
+    freeHook = fn;
+}
+
+function freeContext() {
+    const real = SillyTavern.getContext();
+    const session = free;
+    const ev = real.eventTypes ?? real.event_types;
+    const save = () => real.saveSettingsDebounced();
+    return {
+        ...real,
+        chat: session.chat,
+        chatMetadata: session.meta,
+        characterId: undefined,
+        groupId: null,
+        name2: undefined,
+        getCurrentChatId: () => 'stp-free',
+        saveChat: async () => save(),
+        saveMetadata: async () => save(),
+        saveMetadataDebounced: save,
+        addOneMessage: () => {},
+        updateMessageBlock: () => {},
+        extensionPrompts: session.prompts,
+        setExtensionPrompt: (key, value) => {
+            session.prompts[key] = { value };
+        },
+        eventSource: {
+            emit: async (name, id) => {
+                if (name === ev.MESSAGE_SENT || name === ev.MESSAGE_RECEIVED) freeHook(id);
+            },
+        },
+    };
+}
+
+/** Opens (or with false, leaves) the current persona's free session. */
+export function setFree(on) {
+    free = null;
+    if (!on) return;
+    const p = persona();
+    const all = settings().freeSessions ??= {};
+    const session = all[p.avatarId || p.name] ??= { chat: [], meta: {}, world: '' };
+    // Prompts are rebuilt each time and never saved.
+    if (!session.prompts) Object.defineProperty(session, 'prompts', { value: {}, writable: true, configurable: true });
+    free = session;
+}
 
 export const defaultSettings = {
     enabled: true,
@@ -65,6 +123,8 @@ export const defaultSettings = {
     prompts: {},
     // contacts chosen from the character library, kept per persona
     personaContacts: {},
+    // free-mode phones, kept per persona
+    freeSessions: {},
     // window positions
     devicePos: null,
     launcherPos: null,

@@ -1,7 +1,7 @@
 // Velvet — an 18+ subscription content app. Hidden unless "Adult (18+) apps" is on.
 // Subscribe to creators (maybe someone from the story), tip them, or run your own page.
 import { confirmDelete, deleteButton } from '../deletions.js';
-import { balance, changed, isUser, messagesSince, money, nextId, people, saveState, state, userName } from '../core.js';
+import { balance, changed, isUser, messagesSince, money, nextId, people, saveState, state, userName, ctx } from '../core.js';
 import { isBusy, runJson } from '../gen.js';
 import { autoImages, generateImage } from '../images.js';
 import { updateInjection } from '../inject.js';
@@ -237,7 +237,7 @@ export default {
             me.price = toMoney(draft('velvet:price')) || me.price;
             me.bio = draft('velvet:bio');
             me.open = true;
-            me.openedAtLen = (SillyTavern.getContext().chat ?? []).length;
+            me.openedAtLen = (ctx().chat ?? []).length;
             clearDrafts('velvet:price', 'velvet:bio');
             saveState();
             updateInjection();
