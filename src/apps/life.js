@@ -76,8 +76,19 @@ function myGallery() {
         ${list.length ? `<div class="stp-gallery">${tiles}</div>${list.length > shown ? moreButton('gallery-more', false) : ''}` : empty('fa-regular fa-images', 'No pictures here', 'Pictures made by Opus Pro on this device show up here.')}`;
 }
 
+function refsSwitch() {
+    const on = !!settings().imageRefs;
+    return `<button class="stp-mode-card ${on ? 'stp-on' : ''}" data-act="photo-refs">
+        <span class="stp-row-main">
+            <span class="stp-row-title">Reference images (Opus Pro)</span>
+            <span class="stp-row-sub">${on ? 'On: costs more Anlas' : 'Off: appearance prompts only'}</span>
+        </span>
+        <span class="stp-switch ${on ? 'stp-on' : ''}"><i></i></span>
+    </button>`;
+}
+
 function createBox() {
-    return `<div class="stp-card stp-form">
+    return `${refsSwitch()}<div class="stp-card stp-form">
         <label>Create a picture</label>
         ${textarea('photo:new', 'Describe it...', { rows: 3 })}
         ${button('Create', 'photo-create', { small: true, icon: 'fa-solid fa-wand-magic-sparkles' })}
@@ -137,6 +148,11 @@ export const photosApp = {
             } catch (e) {
                 toastr.error(String(e?.message ?? e), 'Photos');
             }
+        },
+        'photo-refs': () => {
+            settings().imageRefs = !settings().imageRefs;
+            saveSettings();
+            changed();
         },
         'photo-create': () => {
             const desc = String(ui.drafts['photo:new'] ?? '').trim();

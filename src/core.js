@@ -157,6 +157,8 @@ export const defaultSettings = {
     prompts: {},
     // contacts chosen from the character library, kept per persona
     personaContacts: {},
+    // send Opus Pro's reference images with phone pictures (costs more)
+    imageRefs: false,
     // one short answer, after a delay that follows the contact's daily routine
     realistic: true,
     // free-mode phones, kept per persona

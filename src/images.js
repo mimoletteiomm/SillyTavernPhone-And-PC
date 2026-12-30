@@ -185,7 +185,7 @@ async function runProvider(provider, prompt, target) {
     }
     if (provider.startsWith('ext:')) {
         const p = external.get(provider.slice(4));
-        const result = await p.fn(prompt, { target: structuredClone(target), chatId: c.getCurrentChatId() });
+        const result = await p.fn(prompt, { target: structuredClone(target), chatId: c.getCurrentChatId(), useRefs: !!s.imageRefs });
         const url = extractUrl(result);
         if (!url) throw new Error(`${p.label} returned no image.`);
         return persist(url);
