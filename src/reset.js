@@ -12,7 +12,11 @@ import { resetUi, ui } from './ui/state.js';
 export function resetPhone(scope = 'all') {
     const c = ctx();
     if (scope === 'all') {
-        c.chatMetadata[META_KEY] = {};
+        // Only this persona's phone: the others keep theirs.
+        const root = c.chatMetadata[META_KEY] ?? {};
+        const phone = state();
+        if (phone === root) c.chatMetadata[META_KEY] = { owner: root.owner, phones: root.phones };
+        else for (const k of Object.keys(phone)) delete phone[k];
     } else {
         const st = state();
         st.items = st.items.filter(it => it.source !== 'gen');

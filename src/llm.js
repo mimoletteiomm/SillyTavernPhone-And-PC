@@ -24,6 +24,8 @@ function history(limit) {
     const intro = ignoringIntro() ? introMessages(chat) : new Set();
     return chat
         .filter(m => m && !m.is_system && !intro.has(m) && String(m.mes ?? '').trim())
+        // Another persona's phone conversations are not this phone's business.
+        .filter(m => !m.extra?.stp_persona || m.extra.stp_persona === currentPersona().avatarId)
         .slice(-Math.max(1, limit))
         .map(m => ({ role: m.is_user ? 'user' : 'assistant', content: `${m.name}: ${m.mes}` }));
 }

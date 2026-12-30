@@ -1,4 +1,4 @@
-import { changed, ctx, money, persona, saveSettings, saveState, settings, state, userName } from '../core.js';
+import { changed, ctx, listPersonas, switchPersona, money, persona, saveSettings, saveState, settings, state, userName } from '../core.js';
 import { imageAvailable, imageProviders } from '../images.js';
 import { updateInjection } from '../inject.js';
 import { avatar, header, input, sectionLabel } from '../ui/kit.js';
@@ -20,6 +20,14 @@ function toggleRow(key, label, sub = '') {
 
 function choice(key, value, label) {
     return `<button class="stp-seg ${settings()[key] === value ? 'stp-active' : ''}" data-act="set-value" data-key="${key}" data-value="${value}">${label}</button>`;
+}
+
+function personaPicker() {
+    const all = listPersonas();
+    if (all.length < 2) return '';
+    const current = persona().avatarId;
+    return `${sectionLabel('Change persona (each has its own phone)')}
+        <div class="stp-chips">${all.map(p => `<button class="stp-chip ${p.id === current ? 'stp-active' : ''}" data-act="set-persona" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`;
 }
 
 /** Who the phone belongs to: the SillyTavern persona in use. */
@@ -48,6 +56,7 @@ export default {
         return `${header('Settings', { large: true })}
             <div class="stp-scroll" data-scroll="settings">
                 ${accountCard()}
+                ${personaPicker()}
                 ${sectionLabel('Skin')}
                 <div class="stp-skins">${SKINS.map(k => `<button class="stp-skin ${(s.skin || 'classic') === k.id ? 'stp-active' : ''}" data-act="set-value" data-key="skin" data-value="${k.id}">
                     <span class="stp-skin-dots">${k.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${esc(k.label)}</span>
@@ -110,6 +119,13 @@ export default {
             saveSettings();
             updateInjection();
             changed();
+        },
+        'set-persona': async el => {
+            try {
+                await switchPersona(el.dataset.id);
+            } catch (e) {
+                toastr.error(String(e?.message ?? e), 'Phone');
+            }
         },
         'set-value': el => {
             settings()[el.dataset.key] = el.dataset.value;

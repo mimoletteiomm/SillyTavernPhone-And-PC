@@ -7,7 +7,7 @@
 //
 // Phone-only roleplay always delivers instantly and asks the model to keep the
 // whole story on the phone.
-import { changed, chatCharacters, commitPending, ctx, findGroup, isFree, isUser, money, nextId, pendingItems, promptText, queueItem, saveState, settings, state, sub, userName, isChatCharacter } from './core.js';
+import { changed, chatCharacters, commitPending, ctx, findGroup, isFree, isUser, money, nextId, pendingItems, promptText, persona, queueItem, saveState, settings, state, sub, userName, isChatCharacter } from './core.js';
 import { cardFor, freeWorld } from './context.js';
 import { updateInjection } from './inject.js';
 import { llm } from './llm.js';
@@ -122,7 +122,7 @@ export async function pushMessage(message) {
         send_date: new Date().toISOString(),
         is_system: false,
         ...message,
-        extra: { ...(message.extra ?? {}), stp_phone: true },
+        extra: { ...(message.extra ?? {}), stp_phone: true, stp_persona: persona().avatarId },
     };
     c.chat.push(full);
     const id = c.chat.length - 1;

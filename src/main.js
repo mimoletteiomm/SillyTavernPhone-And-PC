@@ -49,6 +49,12 @@ function onChatChanged() {
 /** Switching personas signs the phone in as the new one. */
 function onPersonaChanged() {
     leaveFree();
+    // The other persona's phone: nothing from this one stays on screen.
+    setTimeout(() => {
+        resetUi();
+        updateInjection();
+        changed();
+    }, 100);
     if (!hasChat()) return;
     // SillyTavern updates the name a moment after the event.
     setTimeout(() => {

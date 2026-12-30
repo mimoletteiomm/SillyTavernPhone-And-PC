@@ -216,6 +216,18 @@ export async function loadPersonaModule() {
     }
 }
 
+/** Every persona, to switch from the phone. */
+export function listPersonas() {
+    return Object.entries(ctx().powerUserSettings?.personas ?? {})
+        .map(([id, name]) => ({ id, name: String(name || id) }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function switchPersona(id) {
+    if (!personas?.setUserAvatar) throw new Error('This SillyTavern version cannot switch persona from here.');
+    await personas.setUserAvatar(id, { toastPersonaNameChange: false });
+}
+
 /** The SillyTavern persona {{user}} is using right now: name, description and picture. */
 export function persona() {
     const c = ctx();
@@ -254,7 +266,7 @@ export function registerPersona() {
 
 export function isUser(name) {
     if (sameName(name, userName()) || norm(name) === '{{user}}' || norm(name) === 'you') return true;
-    const known = ctx().chatMetadata?.[META_KEY]?.personaNames;
+    const known = ctx().chatMetadata?.[META_KEY] ? state().personaNames : null;
     return Array.isArray(known) && known.some(n => sameName(n, name));
 }
 
@@ -265,10 +277,22 @@ export function sub(text, extra = {}) {
     return ctx().substituteParams(out);
 }
 
+/**
+ * Each persona has its own phone in a chat. The first one to use the chat keeps the
+ * data at the top (where older versions stored it), the others get their own box.
+ */
+function personaPhone(root) {
+    const id = persona().avatarId;
+    if (!id) return root;
+    root.owner ||= root.persona?.avatarId || id;
+    if (id === root.owner) return root;
+    return (root.phones ??= {})[id] ??= {};
+}
+
 export function state() {
     const meta = ctx().chatMetadata ?? {};
     if (!meta[META_KEY] || typeof meta[META_KEY] !== 'object') meta[META_KEY] = {};
-    const st = meta[META_KEY];
+    const st = personaPhone(meta[META_KEY]);
     st.items ??= [];
     st.profiles ??= {};
     st.contacts ??= [];
@@ -301,7 +325,7 @@ export function saveState() {
     if (!hasChat()) return;
     const c = ctx();
     // Whoever is using the phone right now is {{user}} for this chat, even after a persona switch.
-    const st = c.chatMetadata?.[META_KEY];
+    const st = c.chatMetadata?.[META_KEY] ? state() : null;
     if (st && c.name1 && !(st.personaNames ??= []).some(n => sameName(n, c.name1))) st.personaNames.push(c.name1);
     if (typeof c.saveMetadataDebounced === 'function') c.saveMetadataDebounced();
     else c.saveMetadata();
