@@ -45,6 +45,7 @@ function resolveProvider() {
     const s = settings();
     const id = s.imageProvider || 'auto';
     if (id === 'auto') {
+        if (external.has('opus-pro')) return 'ext:opus-pro';
         if (builtinAvailable()) return 'builtin';
         if (external.size) return `ext:${[...external.keys()][0]}`;
         return null;
