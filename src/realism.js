@@ -8,15 +8,17 @@ import { hashString, norm, parseJson } from './util.js';
 const STATUSES = ['online', 'idle', 'busy', 'offline'];
 export const STATUS_LABEL = { online: '🟢 online', idle: '🟡 away', busy: '🔴 busy', offline: '⚫ offline' };
 
+const cardKey = (name, card) => `v2:${norm(name)}:${hashString(card)}`;
+
 /** Free mode: reduce a card to the person alone, once, and remember it. */
 export async function prepareFreeCard(name) {
     if (!freeSession()) return;
     const card = fullCard(name);
     if (!card) return;
     const cache = settings().freeCards ??= {};
-    const key = `${norm(name)}:${hashString(card)}`;
+    const key = cardKey(name, card);
     if (cache[key]) return;
-    const out = await llm(`Below is a character card. Rewrite it keeping ONLY the person: name, age, gender, physical appearance, personality and way of speaking. Remove everything about their world, setting, era, place, job or role in that world, powers, history, relationships and scenario. Do not invent anything. Answer with the rewritten description only.\n\n${card}`, { raw: true, maxTokens: 700 });
+    const out = await llm(`Below is a character card. Rewrite it keeping ONLY the person: name, age, gender, physical appearance, personality and way of speaking. Remove everything about their world, setting, era, place, job or role in that world, powers, history, relationships and scenario. Do not invent anything. Keep every physical detail. Answer with the rewritten description only, and finish it.\n\n${fullCard(name, 24000)}`, { raw: true, maxTokens: 6000 });
     cache[key] = String(out).trim();
     saveSettings();
 }
@@ -24,12 +26,12 @@ export async function prepareFreeCard(name) {
 export function setFreeCardText(name, text) {
     const card = fullCard(name);
     if (!card) return;
-    (settings().freeCards ??= {})[`${norm(name)}:${hashString(card)}`] = String(text).trim();
+    (settings().freeCards ??= {})[cardKey(name, card)] = String(text).trim();
     saveSettings();
 }
 
 export function freeCardText(name, card) {
-    return settings().freeCards?.[`${norm(name)}:${hashString(card)}`] ?? '';
+    return settings().freeCards?.[cardKey(name, card)] ?? '';
 }
 
 const minutes = t => {

@@ -1,6 +1,6 @@
 import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, freeBook, newWorld, deleteWorld, saveSettings } from '../core.js';
 import { fullCard } from '../context.js';
-import { currentBlock, freeCardText, setFreeCardText, ensureSchedule, realisticOn, STATUS_LABEL } from '../realism.js';
+import { currentBlock, freeCardText, setFreeCardText, prepareFreeCard, ensureSchedule, realisticOn, STATUS_LABEL } from '../realism.js';
 import { autoImages } from '../images.js';
 import { isInstant, isPhoneOnly, rememberContact, sendTurn } from '../turn.js';
 import { updateInjection } from '../inject.js';
@@ -282,7 +282,8 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
     const original = freeSession() ? fullCard(contact) : null;
     const keptCard = original ? `<label>What free mode keeps from ${esc(contact)}</label>
         <textarea class="stp-input stp-textarea" rows="6" data-draft="${esc(keptKey)}" placeholder="Created with your first message.">${esc(ui.drafts[keptKey] ?? freeCardText(contact, original))}</textarea>
-        <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="kept-save" data-contact="${esc(contact)}">Save</button>` : '';
+        <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="kept-save" data-contact="${esc(contact)}">Save</button>
+        <button class="stp-btn stp-btn-soft stp-btn-sm" data-act="kept-redo" data-contact="${esc(contact)}">Read the card again</button>` : '';
     const styleCard = personal && ui.params.showStyle ? `<div class="stp-card stp-form">
         <label>How ${esc(contact)} texts</label>
         <textarea class="stp-input stp-textarea" rows="6" data-draft="${esc(styleKey)}" placeholder="Created with your first message. You can also write it yourself.">${esc(ui.drafts[styleKey] ?? state().styles?.[norm(contact)] ?? '')}</textarea>
@@ -346,6 +347,18 @@ export default {
             delete ui.drafts[key];
             changed();
             toastr.success('Saved.', 'Free mode');
+        },
+        'kept-redo': async el => {
+            const name = el.dataset.contact;
+            setFreeCardText(name, '');
+            delete ui.drafts[`kept:${norm(name)}`];
+            toastr.info('Reading the card...', 'Free mode');
+            try {
+                await prepareFreeCard(name);
+            } catch (e) {
+                toastr.error(String(e?.message ?? e), 'Free mode');
+            }
+            changed();
         },
         'style-toggle': () => {
             ui.params.showStyle = !ui.params.showStyle;

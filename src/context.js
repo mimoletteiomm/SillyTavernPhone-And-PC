@@ -40,7 +40,7 @@ export function cardFor(name) {
     return person ? `<${name}>\n${person}\n</${name}>` : null;
 }
 
-export function fullCard(name) {
+export function fullCard(name, limit = CARD_LIMIT) {
     const c = ctx();
     const chid = c.characters?.findIndex(x => sameName(x.name, name));
     if (chid === undefined || chid < 0) return null;
@@ -53,8 +53,8 @@ export function fullCard(name) {
     const personality = fields?.personality ?? ch.personality ?? ch.data?.personality ?? '';
     const scenario = fields?.scenario ?? ch.scenario ?? ch.data?.scenario ?? '';
     const parts = [
-        description && `Description: ${clip(description)}`,
-        personality && `Personality: ${clip(personality, 800)}`,
+        description && `Description: ${clip(description, limit)}`,
+        personality && `Personality: ${clip(personality, Math.max(800, limit / 4))}`,
         scenario && `Scenario: ${clip(scenario, 800)}`,
     ].filter(Boolean);
     return parts.length ? `<${ch.name}'s character card>\n${parts.join('\n')}\n</${ch.name}'s character card>` : null;
