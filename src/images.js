@@ -7,7 +7,7 @@
 //   window.stPhone.registerImageProvider('my-id', 'My generator', async (prompt, info) => url);
 //
 import { currentBlock } from './realism.js';
-import { changed, ctx, findById, isUser, liveItems, saveState, settings, sub } from './core.js';
+import { changed, ctx, findById, isUser, liveItems, saveState, settings, sub, state } from './core.js';
 import { norm, sameName, seeded } from './util.js';
 
 const FAST_LIMIT = 3;
@@ -214,7 +214,7 @@ async function runProvider(provider, prompt, target) {
         const p = external.get(provider.slice(4));
         const result = await p.fn(prompt, { target: structuredClone(target), chatId: c.getCurrentChatId(), useRefs: !!s.imageRefs,
             // Where the sender is right now, so the picture is taken there.
-            scene: currentBlock(target.from ?? target.name)?.activity ?? '' });
+            scene: target.saved ? '' : currentBlock(target.from ?? target.name)?.activity ?? '' });
         const url = extractUrl(result);
         if (!url) throw new Error(`${p.label} returned no image.`);
         return persist(url);
@@ -254,11 +254,35 @@ async function runJob({ id, chatId, provider, quiet }) {
     }
 }
 
-/** The same message read twice keeps its picture; a new message always gets a new one. */
+const words = text => new Set(norm(text).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2));
+
+/** How alike two photo descriptions are, from 0 to 1. */
+export function likeness(a, b) {
+    const x = words(a);
+    const y = words(b);
+    if (!x.size || !y.size) return 0;
+    const same = [...x].filter(w => y.has(w)).length;
+    return same / (x.size + y.size - same);
+}
+
+/**
+ * The picture to reuse for free: one from the sender's gallery that matches, when
+ * they say they're sending a saved one. Otherwise a new one is made.
+ */
 function fromTheirGallery(target) {
     const who = target.from ?? target.name;
     if (!who || target.imageSeed) return '';
-    return liveItems().find(x => x !== target && x.imageUrl && x.anchor?.mesId === target.anchor?.mesId && sameName(x.from ?? x.name, who) && norm(x.image) === norm(target.image))?.imageUrl ?? '';
+    const sent = liveItems().filter(x => x !== target && sameName(x.from ?? x.name, who));
+    // The same message read twice keeps its picture.
+    const again = sent.find(x => x.imageUrl && x.anchor?.mesId === target.anchor?.mesId && norm(x.image) === norm(target.image));
+    if (again) return again.imageUrl;
+    if (!target.saved) return '';
+    const roll = Object.entries(state().devices ?? {}).find(([name]) => sameName(name, who))?.[1].photos ?? [];
+    const best = [...sent, ...roll.filter(p => p.album !== 'Hidden')]
+        .filter(x => x.imageUrl && x.image)
+        .map(x => ({ url: x.imageUrl, score: likeness(x.image, target.image) }))
+        .sort((a, b) => b.score - a.score)[0];
+    return best?.score >= 0.5 ? best.url : '';
 }
 
 /**

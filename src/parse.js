@@ -122,7 +122,8 @@ export function processMessage(mesId) {
                     found.push({ ...base, text: body.replace(/\s*\n+\s*/g, ' '), voice: true, ...(sounds ? { sounds } : {}) });
                 } else {
                     const lines = body.split(/\n+/).map(x => x.trim()).filter(Boolean);
-                    if (image) found.push({ ...base, text: lines.shift() ?? '', image });
+                    const saved = ['true', 'yes', '1'].includes(norm(a.saved || a.gallery));
+                    if (image) found.push({ ...base, text: lines.shift() ?? '', image, ...(saved ? { saved: true } : {}) });
                     for (const line of lines) found.push({ ...base, text: line });
                 }
                 return marker('sms', { from: base.from, contact, body, dir, image, app, voice, group: !!groupName });

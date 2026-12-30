@@ -4,7 +4,7 @@ import { soundNames } from './voice.js';
 import { ctx, freeSession, saveSettings, saveState, settings, state } from './core.js';
 import { fullCard } from './context.js';
 import { llm } from './llm.js';
-import { hashString, norm, parseJson } from './util.js';
+import { hashString, norm, parseJson, sameName } from './util.js';
 
 const STATUSES = ['online', 'idle', 'busy', 'offline'];
 export const STATUS_LABEL = { online: '🟢 online', idle: '🟡 away', busy: '🔴 busy', offline: '⚫ offline' };
@@ -86,13 +86,23 @@ export function replyDelay(block, random = Math.random) {
     return between(3, 20);
 }
 
+/** Descriptions of the photos this character already has, newest first. */
+function galleryOf(name) {
+    const st = state();
+    const camera = Object.entries(st.devices ?? {}).find(([n]) => sameName(n, name))?.[1].photos ?? [];
+    const sent = (st.items ?? []).filter(x => x.image && x.imageUrl && sameName(x.from, name));
+    const all = [...sent, ...camera.filter(p => p.album !== 'Hidden' && p.image)].sort((a, b) => (b.time ?? 0) - (a.time ?? 0));
+    return [...new Set(all.map(x => String(x.image).replace(/"/g, "'").slice(0, 120)))].slice(0, 12);
+}
+
 export function realismNote(name) {
     const b = currentBlock(name);
     const style = state().styles?.[norm(name)];
     const known = soundNames(name);
+    const roll = galleryOf(name);
     const time = new Date().toTimeString().slice(0, 5);
     return `[Realism, overrides anything above: it is ${time}.${b ? ` ${name} is currently: ${b.activity}.` : ''}${style ? `\nHow ${name} texts, follow it closely: ${style}` : ''}
-Reply like a real person on their phone, not like a story: no narration, no speeches. How many messages, how long and in what tone depend on this style, on what they are doing right now and on what was sent. Put each separate message on its own line. To send a photo: <sms from="${name}" image="what it shows">optional caption</sms>. A photo is taken right now where you are, so the description says the place and what you are wearing there; if you send an older one instead, say so in the caption and start the description with "old photo:". To send a voice message: <sms from="${name}" voice="true">the words they say</sms>. Only if noises would really be heard where they are, add sounds="rain, dog barking" (up to 3 short English names).${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''}]`;
+Reply like a real person on their phone, not like a story: no narration, no speeches. How many messages, how long and in what tone depend on this style, on what they are doing right now and on what was sent. Put each separate message on its own line. To send a photo: <sms from="${name}" image="what it shows">optional caption</sms>. A photo is taken right now where you are, so the description says the place and what you are wearing there; if you send one you already have instead, add saved="true" and say so in the caption.${roll.length ? ` Already in your gallery (to send one, copy its description exactly into image): ${roll.map(d => `"${d}"`).join('; ')}.` : ''} To send a voice message: <sms from="${name}" voice="true">the words they say</sms>. Only if noises would really be heard where they are, add sounds="rain, dog barking" (up to 3 short English names).${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''}]`;
 }
 
 export function realisticOn() {
