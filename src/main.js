@@ -1,7 +1,8 @@
 // Wires everything together: SillyTavern events, the generation interceptor,
 // the slash command and the public API for other extensions.
+import { paceItems } from './pace.js';
 import { ALL_APPS } from './apps/index.js';
-import { changed, commitPending, ctx, hasChat, isFree, loadPersonaModule, onFreeMessage, setFree, pruneAfterDelete, reanchor, registerPersona, settings, state, syncLook } from './core.js';
+import { changed, commitPending, ctx, hasChat, isFree, loadPersonaModule, onFreeMessage, setFree, pruneAfterDelete, reanchor, registerPersona, saveState, settings, state, syncLook } from './core.js';
 import { checkDeliveries } from './derived.js';
 import { adoptChatImage, autoImages, generateImage, registerImageProvider, unregisterImageProvider } from './images.js';
 import { updateInjection } from './inject.js';
@@ -73,6 +74,14 @@ function stopTyping() {
     changed();
 }
 
+/** A held-back text's turn has come. */
+function arrive(it) {
+    if (!hasChat() || !state().items.includes(it)) return;
+    if (ui.view === 'thread' && sameName(it.contact, ui.params.contact)) ui.scrollBottom = true;
+    notifyItems([it]);
+    changed();
+}
+
 function onMessage(mesId, { notify = true, reanchorAfter = true } = {}) {
     if (!settings().enabled || !hasChat()) return;
     const id = Number(mesId);
@@ -82,7 +91,10 @@ function onMessage(mesId, { notify = true, reanchorAfter = true } = {}) {
     if (reanchorAfter) reanchor(id);
     if (added.length) {
         adoptChatImage(id, added);
-        if (notify) notifyItems(added);
+        const later = notify && settings().realistic !== false ? paceItems(added) : [];
+        if (notify) notifyItems(added.filter(x => !later.includes(x)));
+        for (const it of later) setTimeout(() => arrive(it), it.showAt - Date.now());
+        if (later.length) saveState();
         autoImages(added);
     } else {
         // Another extension may have attached an image after we parsed the message.

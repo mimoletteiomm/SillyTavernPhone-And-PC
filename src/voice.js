@@ -6,7 +6,7 @@ import { navigate } from './ui/state.js';
 import { esc, norm } from './util.js';
 
 const API = 'https://api.elevenlabs.io/v1';
-const MODELS = [['eleven_multilingual_v2', 'Multilingual v2 (quality)'], ['eleven_flash_v2_5', 'Flash v2.5 (cheaper)'], ['eleven_v3', 'v3 (more expressive)']];
+const MODELS = [['eleven_v4', 'v4 (newest, most expressive)'], ['eleven_v4_turbo', 'v4 Turbo (newest, faster)'], ['eleven_multilingual_v2', 'Multilingual v2 (quality)'], ['eleven_flash_v2_5', 'Flash v2.5 (cheaper)'], ['eleven_v3', 'v3 (more expressive)']];
 const MAX_SOUNDS = 3;
 
 // ---------------------------------------------------------------- storage

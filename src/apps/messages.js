@@ -1,4 +1,5 @@
 import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, freeBook, newWorld, deleteWorld, saveSettings } from '../core.js';
+import { isTyping } from '../pace.js';
 import { voiceActions, voiceBubble } from '../voice.js';
 import { fullCard } from '../context.js';
 import { currentBlock, freeCardText, setFreeCardText, prepareFreeCard, ensureSchedule, realisticOn, STATUS_LABEL } from '../realism.js';
@@ -265,7 +266,8 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
         </div>`;
     }).join('');
 
-    const typing = ui.typing && ui.typing.app === app && sameName(ui.typing.contact, contact)
+    const writing = state().items.some(x => isTyping(x) && (x.app ?? 'messages') === app && sameName(x.contact, contact));
+    const typing = writing || (ui.typing && ui.typing.app === app && sameName(ui.typing.contact, contact))
         ? `<div class="stp-msg stp-in"><div class="stp-typing" aria-label="${esc(contact)} is typing"><i></i><i></i><i></i></div></div>`
         : '';
     const key = `thread:${app}:${norm(contact)}`;

@@ -475,7 +475,8 @@ function isLive(item, index, ignored) {
 export function liveItems() {
     const index = liveIndex();
     const ignored = ignoredIntroIndexes();
-    return state().items.filter(it => isLive(it, index, ignored));
+    // Texts still being "typed" aren't on the phone yet.
+    return state().items.filter(it => isLive(it, index, ignored) && !(it.showAt > Date.now()));
 }
 
 /** Messages edited or continued keep their phone items. */
