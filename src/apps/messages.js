@@ -278,6 +278,11 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
     const styleKey = `style:${norm(contact)}`;
     const routine = (state().schedules?.[norm(contact)] ?? [])
         .map(b => `<div class="stp-muted stp-small">${clockOf(b.from)}–${clockOf(b.to)} · ${STATUS_LABEL[b.status]} · ${esc(b.activity)}</div>`).join('');
+    const keptKey = `kept:${norm(contact)}`;
+    const original = freeSession() ? fullCard(contact) : null;
+    const keptCard = original ? `<label>What free mode keeps from ${esc(contact)}</label>
+        <textarea class="stp-input stp-textarea" rows="6" data-draft="${esc(keptKey)}" placeholder="Created with your first message.">${esc(ui.drafts[keptKey] ?? freeCardText(contact, original))}</textarea>
+        <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="kept-save" data-contact="${esc(contact)}">Save</button>` : '';
     const styleCard = personal && ui.params.showStyle ? `<div class="stp-card stp-form">
         <label>How ${esc(contact)} texts</label>
         <textarea class="stp-input stp-textarea" rows="6" data-draft="${esc(styleKey)}" placeholder="Created with your first message. You can also write it yourself.">${esc(ui.drafts[styleKey] ?? state().styles?.[norm(contact)] ?? '')}</textarea>
@@ -286,11 +291,6 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
         ${keptCard}
         ${routine ? `<label>Daily routine</label>${routine}` : ''}
     </div>` : '';
-    const keptKey = `kept:${norm(contact)}`;
-    const original = freeSession() ? fullCard(contact) : null;
-    const keptCard = original ? `<label>What free mode keeps from ${esc(contact)}</label>
-        <textarea class="stp-input stp-textarea" rows="6" data-draft="${esc(keptKey)}" placeholder="Created with your first message.">${esc(ui.drafts[keptKey] ?? freeCardText(contact, original))}</textarea>
-        <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="kept-save" data-contact="${esc(contact)}">Save</button>` : '';
     const actions = (personal ? iconBtn('fa-solid fa-id-card', 'style-toggle', 'Texting style and routine') : '')
         + (app === 'messages' ? iconBtn('fa-solid fa-phone', 'msg-call', `Call ${contact}`, `data-contact="${esc(contact)}"`) : '')
         + iconBtn('fa-regular fa-trash-can', 'msg-delete-thread', 'Delete conversation', `data-app="${app}" data-contact="${esc(contact)}"`);
