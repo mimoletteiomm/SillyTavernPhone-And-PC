@@ -1,7 +1,7 @@
 // Reusable UI pieces. Everything returns HTML strings; all dynamic text is escaped.
 import { avatarUrl, isUser, money, settings, state, userName } from '../core.js';
 import { isBusy } from '../gen.js';
-import { imageAvailable, imageBusy } from '../images.js';
+import { imageAvailable, imageBusy, imageQueued } from '../images.js';
 import { ago, esc, gradientFor, initials, norm, sameName } from '../util.js';
 import { ui } from './state.js';
 
@@ -120,7 +120,9 @@ export function photo(target, cls = '', { adult = false, interactive = true } = 
     }
     const busy = imageBusy(target.id);
     const can = imageAvailable() && interactive;
-    const action = busy
+    const action = imageQueued(target.id)
+        ? '<span class="stp-photo-action"><i class="fa-solid fa-hourglass-half"></i> in line…</span>'
+        : busy
         ? '<span class="stp-photo-action"><i class="fa-solid fa-spinner fa-spin"></i> developing…</span>'
         : can ? '<span class="stp-photo-action"><i class="fa-solid fa-wand-magic-sparkles"></i> tap to develop</span>' : '';
     return `<div class="stp-photo ${cls} ${busy ? 'stp-developing' : ''}" style="--photo-bg:${gradientFor(target.image)}" ${can && !busy ? `data-act="gen-image" data-id="${esc(target.id)}"` : ''}>

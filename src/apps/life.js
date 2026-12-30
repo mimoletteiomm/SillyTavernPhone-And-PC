@@ -4,7 +4,7 @@ import { isBusy, locate } from '../gen.js';
 import { avatar, button, empty, header, iconBtn, input, moreButton, photo, tabs, textarea } from '../ui/kit.js';
 import { clearDrafts, navigate, ui } from '../ui/state.js';
 import { currentChatImages, galleryImages, reloadGallery } from '../gallery.js';
-import { anyImageBusy, generateImage, imageAvailable, persist, usesOpusPro } from '../images.js';
+import { clearImageQueue, generateImage, imageAvailable, queuedCount, persist, usesOpusPro } from '../images.js';
 import { ago, esc, norm, seeded } from '../util.js';
 
 // --------------------------------------------------------------------- Locate
@@ -92,12 +92,15 @@ function createBox() {
     const auto = settings().imageAuto !== 'off';
     const autoSwitch = `<button class="stp-mode-card ${auto ? 'stp-on' : ''}" data-act="photo-auto">
         <span class="stp-row-main">
-            <span class="stp-row-title">Automatic photos</span>
-            <span class="stp-row-sub">${auto ? 'On: bots\' photos spend Anlas by themselves' : 'Off: nothing is made until you tap'}</span>
+            <span class="stp-row-title">Automatic (fast)</span>
+            <span class="stp-row-sub">${auto ? 'On: photos are made by themselves, several at once' : 'Off: one at a time. DM photos arrive alone, the rest on tap'}</span>
         </span>
         <span class="stp-switch ${auto ? 'stp-on' : ''}"><i></i></span>
     </button>`;
-    return `${linked}${autoSwitch}${refsSwitch()}<div class="stp-card stp-form">
+    const waiting = queuedCount()
+        ? `<div class="stp-pad">${button(`Cancel ${queuedCount()} waiting`, 'photo-clear-queue', { small: true, icon: 'fa-solid fa-xmark' })}</div>`
+        : '';
+    return `${linked}${autoSwitch}${waiting}${refsSwitch()}<div class="stp-card stp-form">
         <label>Create a picture</label>
         ${textarea('photo:new', 'Describe it...', { rows: 3 })}
         ${button('Create', 'photo-create', { small: true, icon: 'fa-solid fa-wand-magic-sparkles' })}
@@ -159,10 +162,11 @@ export const photosApp = {
             }
         },
         'photo-auto': () => {
-            settings().imageAuto = settings().imageAuto === 'off' ? 'texts' : 'off';
+            settings().imageAuto = settings().imageAuto === 'off' ? 'all' : 'off';
             saveSettings();
             changed();
         },
+        'photo-clear-queue': () => clearImageQueue(),
         'photo-refs': () => {
             settings().imageRefs = !settings().imageRefs;
             saveSettings();
@@ -172,7 +176,6 @@ export const photosApp = {
             const desc = String(ui.drafts['photo:new'] ?? '').trim();
             if (!desc) return toastr.info('Describe the picture first.', 'Photos');
             if (!imageAvailable()) return toastr.info('Set up image generation first (phone Settings).', 'Photos');
-            if (anyImageBusy()) return toastr.info('A picture is already being made.', 'Photos');
             const st = state();
             const item = { id: nextId(st), kind: 'photo', from: userName(), image: desc, source: 'user', status: 'sent', read: true, anchor: null, time: Date.now() };
             st.items.push(item);

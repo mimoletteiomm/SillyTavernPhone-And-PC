@@ -6,12 +6,15 @@
 //
 //   window.stPhone.registerImageProvider('my-id', 'My generator', async (prompt, info) => url);
 //
-import { changed, ctx, findById, isUser, saveState, settings, sub } from './core.js';
+import { changed, ctx, findById, isUser, liveItems, saveState, settings, sub } from './core.js';
 import { norm, sameName, seeded } from './util.js';
+
+const FAST_LIMIT = 3;
 
 const external = new Map();
 const busy = new Set();
-let chain = Promise.resolve();
+const queue = [];
+let running = 0;
 
 export function registerImageProvider(id, label, fn) {
     if (!id || typeof fn !== 'function') throw new Error('registerImageProvider(id, label, fn) needs an id and a function');
@@ -72,6 +75,20 @@ export function usesOpusPro() {
 
 export function imageBusy(id) {
     return busy.has(id);
+}
+
+export function imageQueued(id) {
+    return queue.some(j => j.id === id);
+}
+
+export function queuedCount() {
+    return queue.length;
+}
+
+/** Drops the pictures that have not started yet: they cost nothing. */
+export function clearImageQueue() {
+    for (const job of queue.splice(0)) busy.delete(job.id);
+    changed();
 }
 
 // ---------------------------------------------------------------------------
@@ -202,16 +219,57 @@ async function runProvider(provider, prompt, target) {
     throw new Error('No image provider is configured.');
 }
 
+// One picture at a time, or a few at once when automatic photos are on.
+function pump() {
+    const limit = settings().imageAuto === 'off' ? 1 : FAST_LIMIT;
+    while (running < limit && queue.length) {
+        const job = queue.shift();
+        running++;
+        runJob(job).finally(() => {
+            running--;
+            busy.delete(job.id);
+            changed();
+            pump();
+        });
+    }
+}
+
+async function runJob({ id, chatId, provider, quiet }) {
+    try {
+        // Left the chat before its turn: nothing is spent.
+        if (ctx().getCurrentChatId() !== chatId) return;
+        const target = findById(id);
+        if (!target?.image || target.imageUrl) return;
+        changed();
+        const url = await runProvider(provider, buildPrompt(target), target);
+        if (ctx().getCurrentChatId() !== chatId) return;
+        target.imageUrl = url;
+        saveState();
+    } catch (e) {
+        console.error('[Phone] image generation failed', e);
+        if (!quiet) toastr.error(String(e?.message ?? e), 'Phone: photo failed');
+    }
+}
+
+/** A picture this sender already has for the same description is reused for free. */
+function fromTheirGallery(target) {
+    const who = target.from ?? target.name;
+    if (!who || target.imageSeed) return '';
+    return liveItems().find(x => x !== target && x.imageUrl && sameName(x.from ?? x.name, who) && norm(x.image) === norm(target.image))?.imageUrl ?? '';
+}
+
 /**
  * Develops the photo on any object with an `image` description (texts, posts,
- * products, dating profiles…). Requests run one at a time.
+ * products, dating profiles…). Requests wait in a queue.
  */
 export function generateImage(id, { quiet = false } = {}) {
     const target = findById(id);
     if (!target || !target.image || busy.has(id)) return;
-    // One picture at a time: extra taps are ignored, never lined up to spend more.
-    if (!quiet && busy.size) {
-        toastr.info('A picture is already being made. Tap again when it is done.', 'Phone');
+    const known = fromTheirGallery(target);
+    if (known) {
+        target.imageUrl = known;
+        saveState();
+        changed();
         return;
     }
     const provider = settings().images ? resolveProvider() : null;
@@ -220,45 +278,30 @@ export function generateImage(id, { quiet = false } = {}) {
         return;
     }
     busy.add(id);
+    queue.push({ id, chatId: ctx().getCurrentChatId(), provider, quiet });
+    pump();
+    if (!quiet && imageQueued(id)) toastr.info(`Waiting in line (${queue.length}).`, 'Phone');
     changed();
-    const chatId = ctx().getCurrentChatId();
-    chain = chain.then(async () => {
-        try {
-            const url = await runProvider(provider, buildPrompt(target), target);
-            if (ctx().getCurrentChatId() !== chatId) return;
-            target.imageUrl = url;
-            saveState();
-        } catch (e) {
-            console.error('[Phone] image generation failed', e);
-            if (!quiet) toastr.error(String(e?.message ?? e), 'Phone: photo failed');
-        } finally {
-            busy.delete(id);
-            changed();
-        }
-    });
 }
 
 export function retakeImage(id) {
     const target = findById(id);
-    if (!target) return;
-    if (busy.size) {
-        toastr.info('A picture is already being made. Try again when it is done.', 'Phone');
-        return;
-    }
+    if (!target || busy.has(id)) return;
     delete target.imageUrl;
     target.imageSeed = (target.imageSeed ?? 0) + 1;
     saveState();
     generateImage(id);
 }
 
-/** Auto-develop according to the "Develop photos automatically" setting. */
+/** Photos received in DMs are always developed; the rest only in automatic mode. */
 export function autoImages(items, { fromFeed = false } = {}) {
     const s = settings();
-    if (!s.images || s.imageAuto === 'off' || !imageAvailable()) return;
+    if (!s.images || !imageAvailable()) return;
     for (const it of items) {
         if (!it?.image || it.imageUrl) continue;
         const isText = it.kind === 'sms';
-        if (isText || (s.imageAuto === 'all' && (it.kind === 'post' || fromFeed || it.kind === 'dating' || it.kind === 'product'))) {
+        const received = isText && it.dir === 'in';
+        if (received || (s.imageAuto !== 'off' && isText) || (s.imageAuto === 'all' && (it.kind === 'post' || fromFeed || it.kind === 'dating' || it.kind === 'product'))) {
             generateImage(it.id, { quiet: true });
         }
     }

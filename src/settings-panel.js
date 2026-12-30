@@ -92,9 +92,9 @@ function html() {
                 ${row('Size', '<input class="text_pole" data-setting="openaiSize" placeholder="1024x1536">')}
             </div>
             ${row('Develop automatically', `<select class="text_pole" data-setting="imageAuto">
-                    <option value="off">Off (tap a photo to develop it)</option>
-                    <option value="texts">Photos sent in texts</option>
-                    <option value="all">Everything (texts, posts, feeds, shops, profiles)</option>
+                    <option value="off">Off: one at a time (DM photos, others on tap)</option>
+                    <option value="texts">Fast: photos in texts</option>
+                    <option value="all">Fast: everything (texts, posts, feeds, shops, profiles)</option>
                 </select>`)}
             ${check('imageAppearance', 'Add the character\'s Image Generation prompt to photos of them', 'Uses the per-character prompt prefix from SillyTavern\'s Image Generation extension')}
             ${check('adoptChatImages', 'Use images other extensions attach to the chat message', 'If an auto image-generation extension adds a picture to the message, the phone photo uses it')}
