@@ -1,4 +1,4 @@
-import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, saveSettings } from '../core.js';
+import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, freeBook, newWorld, deleteWorld, saveSettings } from '../core.js';
 import { autoImages } from '../images.js';
 import { isInstant, isPhoneOnly, rememberContact, sendTurn } from '../turn.js';
 import { updateInjection } from '../inject.js';
@@ -122,6 +122,16 @@ export function splitView(list, main, icon, placeholder) {
     </div>`;
 }
 
+function openWorld(id, edit) {
+    setFree(true, id);
+    delete ui.drafts['free:world'];
+    ui.typing = null;
+    updateInjection();
+    navigate('messages');
+    ui.params.editWorld = edit;
+    changed();
+}
+
 /** Free mode: a phone of its own, away from the roleplay. */
 export function freeCard() {
     const session = freeSession();
@@ -134,11 +144,25 @@ export function freeCard() {
         <span class="stp-switch ${session ? 'stp-on' : ''}"><i></i></span>
     </button>`;
     if (!session) return toggle;
-    return `${toggle}<div class="stp-card stp-form">
+    const { list } = freeBook();
+    // The box only shows while writing: a brand-new world, or one opened to be changed.
+    const editing = ui.params.editWorld || !session.world;
+    const box = editing ? `<div class="stp-card stp-form">
         <label>Your world</label>
-        <textarea class="stp-input stp-textarea" rows="4" data-draft="free:world" placeholder="e.g. We are in high school, it is winter...">${esc(ui.drafts['free:world'] ?? session.world)}</textarea>
+        <textarea class="stp-input stp-textarea" rows="5" data-draft="free:world" placeholder="e.g. We are in high school, it is winter...">${esc(ui.drafts['free:world'] ?? session.world)}</textarea>
         <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="free-world">Save world</button>
-    </div>`;
+    </div>` : '';
+    const saved = list.filter(w => w.world);
+    const bars = saved.map(w => `<div class="stp-row">
+        <button class="stp-row-main stp-link-btn" data-act="free-open" data-id="${esc(w.id)}">
+            <div class="stp-row-title">${w.id === session.id ? '✅ ' : '🌍 '}${esc(w.world.split('\n')[0].slice(0, 40))}</div>
+        </button>
+        ${iconBtn('fa-solid fa-pen', 'free-edit', 'Edit world', `data-id="${esc(w.id)}"`)}
+        ${iconBtn('fa-regular fa-trash-can', 'free-delete', 'Delete world', `data-id="${esc(w.id)}"`)}
+    </div>`).join('');
+    const worlds = saved.length ? `${sectionLabel('My worlds')}<div class="stp-list">${bars}</div>
+        <div class="stp-chips"><button class="stp-chip" data-act="free-new">＋ New world</button></div>` : '';
+    return `${toggle}${box}${worlds}`;
 }
 
 /** Switch between telling the story in chat and roleplaying entirely through the phone. */
@@ -280,6 +304,7 @@ export default {
         'free-toggle': () => {
             setFree(!freeSession());
             delete ui.drafts['free:world'];
+            ui.params.editWorld = false;
             ui.typing = null;
             updateInjection();
             navigate('messages');
@@ -287,11 +312,31 @@ export default {
         'free-world': () => {
             const session = freeSession();
             if (!session) return;
-            session.world = String(ui.drafts['free:world'] ?? session.world).trim();
+            const world = String(ui.drafts['free:world'] ?? session.world).trim();
+            if (!world) return toastr.info('Write your world first.', 'Free mode');
+            session.world = world;
             delete ui.drafts['free:world'];
+            ui.params.editWorld = false;
             saveSettings();
             changed();
             toastr.success('World saved.', 'Free mode');
+        },
+        // Tapping another world goes there; tapping the open one (or the pencil) edits it.
+        'free-open': el => openWorld(el.dataset.id, el.dataset.id === freeSession()?.id),
+        'free-edit': el => openWorld(el.dataset.id, true),
+        'free-new': () => {
+            newWorld();
+            delete ui.drafts['free:world'];
+            updateInjection();
+            navigate('messages');
+        },
+        'free-delete': async el => {
+            const c = ctx();
+            if (!await c.callGenericPopup('Delete this world and all its messages?', c.POPUP_TYPE.CONFIRM)) return;
+            deleteWorld(el.dataset.id);
+            delete ui.drafts['free:world'];
+            updateInjection();
+            navigate('messages');
         },
         'msg-open': el => navigate(el.dataset.app || 'messages', 'thread', { contact: el.dataset.contact }),
         'msg-send': el => sendText(el.dataset.app, el.dataset.contact, false),

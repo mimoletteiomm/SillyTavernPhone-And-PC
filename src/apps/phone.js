@@ -50,7 +50,7 @@ function picker() {
         ? `<div class="stp-chips">${chip(!tag, 'contact-tag', 'data-tag=""', '<span>All</span>')}${tags.map(t => chip(tag === t.id, 'contact-tag', `data-tag="${esc(t.id)}"`, `<span>${esc(t.name)}</span>`)).join('')}</div>`
         : '';
     return `${tags.length ? `<div class="stp-chips">${button(`${ui.params.showTags ? 'Hide tags' : 'Tags'}: ${esc(current)}`, 'contact-tags', { small: true, variant: 'soft', icon: 'fa-solid fa-tags' })}</div>${tagList}` : ''}
-        <div class="stp-chips">${button('Add all shown', 'contact-all', { small: true })}${button('Done', 'contact-picker', { small: true, variant: 'soft' })}</div>
+        <div class="stp-chips">${button('Add all shown', 'contact-all', { small: true })}${button('Remove all shown', 'contact-none', { small: true, variant: 'soft' })}${button('Done', 'contact-picker', { small: true, variant: 'soft' })}</div>
         <div class="stp-chips">${names.map(n => chip(mine.some(x => sameName(x, n)), 'contact-toggle', `data-name="${esc(n)}"`, `${avatar(n, 'xs')}<span>${esc(n)}</span>`)).join('')}</div>`;
 }
 
@@ -126,8 +126,15 @@ export default {
             setMyContacts([name], !myContacts().some(x => sameName(x, name)));
             changed();
         },
-        'contact-all': () => {
-            setMyContacts(library(ui.params.tag), true);
+        'contact-none': () => {
+            setMyContacts(library(ui.params.tag), false);
+            changed();
+        },
+        'contact-all': async () => {
+            const c = ctx();
+            const names = library(ui.params.tag);
+            if (!await c.callGenericPopup(`Add ${names.length} characters to your contacts?`, c.POPUP_TYPE.CONFIRM)) return;
+            setMyContacts(names, true);
             changed();
         },
         'pay-to': el => navigate('pay', 'send', { to: el.dataset.name, mode: 'pay' }),

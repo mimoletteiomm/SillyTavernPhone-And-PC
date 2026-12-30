@@ -54,16 +54,50 @@ function freeContext() {
     };
 }
 
-/** Opens (or with false, leaves) the current persona's free session. */
-export function setFree(on) {
+/** The current persona's saved free worlds: { current, list }. Each world is its own phone. */
+export function freeBook() {
+    const p = persona();
+    const key = p.avatarId || p.name;
+    const all = settings().freeSessions ??= {};
+    // v0.11.0 kept a single session per persona.
+    if (all[key]?.chat) all[key] = { current: 'w1', list: [{ id: 'w1', ...all[key] }] };
+    const book = all[key] ??= { current: '', list: [] };
+    if (!book.list.length) addWorld(book);
+    return book;
+}
+
+function addWorld(book) {
+    const session = { id: `w${Date.now().toString(36)}${book.list.length}`, chat: [], meta: {}, world: '' };
+    book.list.push(session);
+    book.current = session.id;
+    return session;
+}
+
+/** Opens (or with false, leaves) a free world: the one given, or the last one used. */
+export function setFree(on, id = null) {
     free = null;
     if (!on) return;
-    const p = persona();
-    const all = settings().freeSessions ??= {};
-    const session = all[p.avatarId || p.name] ??= { chat: [], meta: {}, world: '' };
+    const book = freeBook();
+    const session = book.list.find(w => w.id === (id ?? book.current)) ?? book.list[0];
+    book.current = session.id;
     // Prompts are rebuilt each time and never saved.
     if (!session.prompts) Object.defineProperty(session, 'prompts', { value: {}, writable: true, configurable: true });
     free = session;
+    saveSettings();
+}
+
+/** Starts a blank world and opens it. An unused blank one is reused. */
+export function newWorld() {
+    const book = freeBook();
+    const blank = book.list.find(w => !w.world && !w.chat.length) ?? addWorld(book);
+    setFree(true, blank.id);
+}
+
+export function deleteWorld(id) {
+    const book = freeBook();
+    book.list = book.list.filter(w => w.id !== id);
+    if (!book.list.length) addWorld(book);
+    setFree(true, book.list.some(w => w.id === book.current) ? book.current : book.list[0].id);
 }
 
 export const defaultSettings = {
