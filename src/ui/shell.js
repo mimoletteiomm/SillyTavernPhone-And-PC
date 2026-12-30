@@ -383,7 +383,7 @@ export function render() {
     if (ui.owner && !ownerOptions().some(n => n === ui.owner)) ui.owner = null;
     device.classList.toggle('stp-theirs', !!owner());
     const theirWall = ownerWallpaper();
-    device.style.setProperty('--stp-wallpaper', theirWall ?? wallpaperCss(s), theirWall || s.wallpaper === 'custom' ? 'important' : '');
+    device.style.setProperty('--stp-wallpaper', theirWall ?? wallpaperCss(s), theirWall || (s.wallpaper && s.wallpaper !== 'aurora') ? 'important' : '');
     // Phone-only roleplay puts the device centre stage over a dimmed chat.
     const focus = ui.open && s.enabled && s.focusPhoneOnly && hasChat() && isPhoneOnly();
     device.classList.toggle('stp-focus', focus);

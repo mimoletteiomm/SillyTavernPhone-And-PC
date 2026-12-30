@@ -1,7 +1,7 @@
 // Wires everything together: SillyTavern events, the generation interceptor,
 // the slash command and the public API for other extensions.
 import { ALL_APPS } from './apps/index.js';
-import { changed, commitPending, ctx, hasChat, isFree, loadPersonaModule, onFreeMessage, setFree, pruneAfterDelete, reanchor, registerPersona, settings, state } from './core.js';
+import { changed, commitPending, ctx, hasChat, isFree, loadPersonaModule, onFreeMessage, setFree, pruneAfterDelete, reanchor, registerPersona, settings, state, syncLook } from './core.js';
 import { checkDeliveries } from './derived.js';
 import { adoptChatImage, autoImages, generateImage, registerImageProvider, unregisterImageProvider } from './images.js';
 import { updateInjection } from './inject.js';
@@ -35,6 +35,7 @@ function onChatChanged() {
     setFree(false);
     resetUi();
     ui.typing = null;
+    if (syncLook()) syncSettingsUi();
     if (hasChat()) registerPersona();
     if (hasChat()) scanChat();
     updateInjection();
@@ -51,6 +52,7 @@ function onPersonaChanged() {
     leaveFree();
     // The other persona's phone: nothing from this one stays on screen.
     setTimeout(() => {
+        if (syncLook()) syncSettingsUi();
         resetUi();
         updateInjection();
         changed();

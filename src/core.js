@@ -219,13 +219,38 @@ export async function loadPersonaModule() {
 /** Every persona, to switch from the phone. */
 export function listPersonas() {
     return Object.entries(ctx().powerUserSettings?.personas ?? {})
-        .map(([id, name]) => ({ id, name: String(name || id) }))
+        .map(([id, name]) => {
+            // Several personas can share a name: the title or description tells them apart.
+            const info = ctx().powerUserSettings?.persona_descriptions?.[id] ?? {};
+            const hint = String(info.title || info.description || '').replace(/\s+/g, ' ').trim();
+            return { id, name: String(name || id), hint: hint.length > 24 ? `${hint.slice(0, 24).trim()}…` : hint };
+        })
         .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function switchPersona(id) {
     if (!personas?.setUserAvatar) throw new Error('This SillyTavern version cannot switch persona from here.');
     await personas.setUserAvatar(id, { toastPersonaNameChange: false });
+}
+
+// Theme and wallpaper belong to the persona. The settings keys hold the current
+// persona's look; the others are kept aside until their turn.
+const LOOK_KEYS = ['skin', 'theme', 'wallpaper', 'customWallpaper'];
+
+export function syncLook() {
+    const id = persona().avatarId;
+    const s = settings();
+    if (!id || s.lookOwner === id) return false;
+    const looks = s.looks ??= {};
+    const pick = from => Object.fromEntries(LOOK_KEYS.map(k => [k, from[k] ?? defaultSettings[k] ?? '']));
+    // The first persona keeps the look already set; a new one starts from the default.
+    if (s.lookOwner) {
+        looks[s.lookOwner] = pick(s);
+        Object.assign(s, pick(looks[id] ?? defaultSettings));
+    }
+    s.lookOwner = id;
+    saveSettings();
+    return true;
 }
 
 /** The SillyTavern persona {{user}} is using right now: name, description and picture. */

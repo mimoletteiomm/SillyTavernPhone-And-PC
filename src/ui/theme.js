@@ -23,4 +23,13 @@ export const SKINS = [
     { id: 'pastel', label: 'Pastel', colors: ['#ff9ec7', '#b79bff', '#8dcfff'] },
     { id: 'amoled', label: 'AMOLED', colors: ['#00e88f', '#151515', '#000000'] },
     { id: 'lcd', label: 'Retro LCD', colors: ['#242e12', '#869c40', '#a7bd5e'] },
+    // Packs: each brings its own colours, wallpaper and frame.
+    { id: 'sakura', label: 'Sakura', theme: 'light', pack: true, colors: ['#e85d96', '#f7a1c4', '#fff5f8'] },
+    { id: 'rain', label: 'Rainy Night', theme: 'dark', pack: true, colors: ['#5aa9ff', '#7b6cff', '#070b14'] },
+    { id: 'starfall', label: 'Starfall', theme: 'dark', pack: true, colors: ['#a58bff', '#6fd3ff', '#07061a'] },
+    { id: 'forest', label: 'Fireflies', theme: 'dark', pack: true, colors: ['#7fce6a', '#2f9e75', '#08110c'] },
+    { id: 'heaven', label: 'Heaven', theme: 'light', pack: true, colors: ['#c8901c', '#ebc45c', '#fffaf0'] },
+    { id: 'hell', label: 'Underworld', theme: 'dark', pack: true, colors: ['#ff4d4d', '#c2185b', '#100406'] },
+    { id: 'bunny', label: 'Cotton Bunny', theme: 'light', pack: true, colors: ['#8f6be8', '#ff8fc0', '#fdf7ff'] },
+    { id: 'abyss', label: 'Deep Sea', theme: 'dark', pack: true, colors: ['#2fd3c6', '#2a7de1', '#031217'] },
 ];

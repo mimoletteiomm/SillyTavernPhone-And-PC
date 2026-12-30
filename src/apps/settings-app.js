@@ -1,5 +1,5 @@
 import { changed, ctx, listPersonas, switchPersona, money, persona, saveSettings, saveState, settings, state, userName } from '../core.js';
-import { imageAvailable, imageProviders } from '../images.js';
+import { imageAvailable, imageProviders, persist } from '../images.js';
 import { updateInjection } from '../inject.js';
 import { avatar, header, input, sectionLabel } from '../ui/kit.js';
 import { modeCard } from './messages.js';
@@ -27,7 +27,7 @@ function personaPicker() {
     if (all.length < 2) return '';
     const current = persona().avatarId;
     return `${sectionLabel('Change persona (each has its own phone)')}
-        <div class="stp-chips">${all.map(p => `<button class="stp-chip ${p.id === current ? 'stp-active' : ''}" data-act="set-persona" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`;
+        <div class="stp-chips">${all.map(p => `<button class="stp-chip ${p.id === current ? 'stp-active' : ''}" data-act="set-persona" data-id="${esc(p.id)}">${esc(p.name)}${p.hint ? ` · ${esc(p.hint)}` : ''}</button>`).join('')}</div>`;
 }
 
 /** Who the phone belongs to: the SillyTavern persona in use. */
@@ -57,8 +57,10 @@ export default {
             <div class="stp-scroll" data-scroll="settings">
                 ${accountCard()}
                 ${personaPicker()}
-                ${sectionLabel('Skin')}
-                <div class="stp-skins">${SKINS.map(k => `<button class="stp-skin ${(s.skin || 'classic') === k.id ? 'stp-active' : ''}" data-act="set-value" data-key="skin" data-value="${k.id}">
+                ${sectionLabel(`Look of ${esc(persona().name)}’s phone`)}
+                <div class="stp-packs">${SKINS.filter(k => k.pack).map(k => `<button class="stp-pack ${s.skin === k.id ? 'stp-active' : ''}" data-act="set-skin" data-value="${k.id}"><i class="stp-pack-${k.id}"></i><span>${esc(k.label)}</span></button>`).join('')}</div>
+                ${sectionLabel('Simple styles')}
+                <div class="stp-skins">${SKINS.filter(k => !k.pack).map(k => `<button class="stp-skin ${(s.skin || 'classic') === k.id ? 'stp-active' : ''}" data-act="set-skin" data-value="${k.id}">
                     <span class="stp-skin-dots">${k.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${esc(k.label)}</span>
                 </button>`).join('')}</div>
                 ${sectionLabel('Appearance')}
@@ -69,6 +71,8 @@ export default {
                         ${s.customWallpaper ? `<button class="stp-swatch ${s.wallpaper === 'custom' ? 'stp-active' : ''}" style="background:${esc(wallpaperCss({ wallpaper: 'custom', customWallpaper: s.customWallpaper }))}" data-act="set-value" data-key="wallpaper" data-value="custom" title="Custom"></button>` : ''}
                     </div>
                     <div class="stp-row-2">${input('set:wallpaper', 'Custom wallpaper image URL')}<button class="stp-btn stp-btn-soft stp-btn-sm" data-act="set-wallpaper">Set</button></div>
+                    <button class="stp-btn stp-btn-soft stp-btn-sm" data-act="upload-wallpaper"><i class="fa-solid fa-image"></i> Choose a picture from this device</button>
+                    <div class="stp-muted stp-small">Skin, theme and wallpaper are saved for each persona.</div>
                 </div>
                 ${sectionLabel('Photos')}
                 <div class="stp-card stp-list-card">
@@ -127,6 +131,14 @@ export default {
                 toastr.error(String(e?.message ?? e), 'Phone');
             }
         },
+        // A style brings its own wallpaper; a custom picture stays available as a swatch.
+        'set-skin': el => {
+            const skin = SKINS.find(k => k.id === el.dataset.value);
+            if (!skin) return;
+            Object.assign(settings(), { skin: skin.id, wallpaper: 'aurora', ...(skin.theme ? { theme: skin.theme } : {}) });
+            saveSettings();
+            changed();
+        },
         'set-value': el => {
             settings()[el.dataset.key] = el.dataset.value;
             saveSettings();
@@ -139,6 +151,31 @@ export default {
             settings().wallpaper = 'custom';
             saveSettings();
             changed();
+        },
+        'upload-wallpaper': () => {
+            // The persona in use when the picker opens gets the picture.
+            const owner = persona().avatarId;
+            const picker = document.createElement('input');
+            picker.type = 'file';
+            picker.accept = 'image/*';
+            picker.onchange = () => {
+                const file = picker.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = async () => {
+                    try {
+                        const url = await persist(reader.result);
+                        if (persona().avatarId !== owner) return;
+                        Object.assign(settings(), { wallpaper: 'custom', customWallpaper: url });
+                        saveSettings();
+                        changed();
+                    } catch (e) {
+                        toastr.error(String(e?.message ?? e), 'Phone');
+                    }
+                };
+                reader.readAsDataURL(file);
+            };
+            picker.click();
         },
         'set-start': () => {
             const v = toMoney(draft('set:start'));
