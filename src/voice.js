@@ -2,6 +2,7 @@
 // Nothing is generated (or spent) until ▶ is pressed, and everything generated is
 // kept in this browser so replaying is free.
 import { changed, liveItems, people, persona, saveSettings, saveState, settings, state, userName } from './core.js';
+import { diag } from './diag.js';
 import { navigate } from './ui/state.js';
 import { esc, norm } from './util.js';
 
@@ -242,6 +243,7 @@ async function play(id) {
                 sounds.push(kept ?? await sound(name, who));
             } catch (e) {
                 problems.push(`${name}: ${e?.message ?? e}`);
+                diag('Background sound', `"${name}" failed: ${e?.message ?? e}`);
             }
         }
         soundProblems.set(String(it.id), problems.join(' · '));
@@ -349,6 +351,7 @@ const safely = fn => async el => {
     try {
         await fn(el);
     } catch (e) {
+        diag('Voice', e);
         toastr.error(String(e?.message ?? e), 'Phone');
     }
 };
@@ -376,6 +379,7 @@ export const voiceActions = {
             testResult = '✅ It works: you should hear rain now.';
         } catch (e) {
             testResult = `❌ ${e?.message ?? e}`;
+            diag('Sound test', e);
         }
         changed();
     },

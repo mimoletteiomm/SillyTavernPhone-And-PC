@@ -1,5 +1,6 @@
 import { changed, ctx, listPersonas, switchPersona, money, persona, saveSettings, saveState, settings, state, userName } from '../core.js';
 import { imageAvailable, imageProviders, persist } from '../images.js';
+import { clearDiag, diagReport } from '../diag.js';
 import { updateInjection } from '../inject.js';
 import { avatar, header, input, sectionLabel } from '../ui/kit.js';
 import { modeCard } from './messages.js';
@@ -110,6 +111,13 @@ export default {
                     <button class="stp-btn stp-btn-danger" data-act="reset-all"><i class="fa-solid fa-rotate-left"></i><span>Reset phone &amp; PC for this chat</span></button>
                     <div class="stp-muted stp-small">A brand-new device: everything on it is cleared. The chat itself isn't changed.</div>
                 </div>
+                ${sectionLabel('Diagnostic')}
+                <div class="stp-card stp-form">
+                    <div class="stp-muted stp-small">Something went wrong? Copy this and send it. Your keys are not included.</div>
+                    <textarea class="stp-input stp-diag" readonly rows="8" style="font:11px monospace;resize:vertical">${esc(diagReport())}</textarea>
+                    <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="diag-copy"><i class="fa-solid fa-copy"></i> Copy</button>
+                    <button class="stp-btn stp-btn-soft stp-btn-sm" data-act="diag-clear">Clear</button>
+                </div>
                 <div class="stp-muted stp-small stp-pad stp-center">More options: SillyTavern → Extensions → Phone &amp; PC</div>
             </div>`;
     },
@@ -179,6 +187,21 @@ export default {
                 reader.readAsDataURL(file);
             };
             picker.click();
+        },
+        'diag-copy': async () => {
+            try {
+                await navigator.clipboard.writeText(diagReport());
+            } catch {
+                // Pages opened over plain http have no clipboard API.
+                const box = document.querySelector('#stp-device .stp-diag');
+                box?.select();
+                if (!box || !document.execCommand('copy')) return toastr.info('Press and hold the text to copy it.', 'Phone');
+            }
+            toastr.success('Copied.', 'Phone');
+        },
+        'diag-clear': () => {
+            clearDiag();
+            changed();
         },
         'set-start': () => {
             const v = toMoney(draft('set:start'));
