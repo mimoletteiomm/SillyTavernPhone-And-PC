@@ -260,7 +260,7 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
                 ${isGroup ? (groupedBottom ? '<span class="stp-avatar-gap"></span>' : avatar(it.from, 'xs')) : ''}
                 <div class="stp-msg-stack stp-react-wrap">${photoHtml}${textHtml}${it.myReaction ? `<span class="stp-reaction" title="You reacted">${esc(it.myReaction)}</span>` : ''}</div>
                 <button class="stp-mention" data-act="msg-react-open" data-id="${esc(it.id)}" title="React"><i class="fa-regular fa-face-smile"></i></button>
-                <button class="stp-mention" data-act="msg-mention" data-id="${esc(it.id)}" title="Mention this in your chat reply"><i class="fa-solid fa-reply"></i></button>
+                <button class="stp-mention" data-act="msg-mention" data-id="${esc(it.id)}" title="Quote this in your RP message box"><i class="fa-solid fa-quote-right"></i></button>
             </div>
             ${picker}
         </div>`;
@@ -495,7 +495,9 @@ export default {
             if (!it || !box) return;
             const snippet = it.image && !it.text
                 ? `*looks at the photo ${it.from} sent: ${it.image}* `
-                : `*reads ${it.from}'s text: "${it.text}"* `;
+                : `*reads ${it.from}'s text: "${plain(it.text)}"* `;
+            if (box.value.includes(snippet.trim())) return toastr.info('Already in your RP message box.', 'Phone');
+            toastr.info('Quoted in your RP message box.', 'Phone');
             box.value = box.value ? `${box.value.replace(/\s*$/, '')} ${snippet}` : snippet;
             box.dispatchEvent(new Event('input', { bubbles: true }));
             box.focus();
