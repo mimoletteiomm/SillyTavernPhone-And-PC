@@ -1,5 +1,6 @@
 // Wires everything together: SillyTavern events, the generation interceptor,
 // the slash command and the public API for other extensions.
+import { ensureSchedule } from './realism.js';
 import { paceItems } from './pace.js';
 import { ALL_APPS } from './apps/index.js';
 import { changed, commitPending, ctx, hasChat, isFree, loadPersonaModule, onFreeMessage, setFree, pruneAfterDelete, reanchor, registerPersona, saveState, settings, state, syncLook } from './core.js';
@@ -74,6 +75,19 @@ function stopTyping() {
     changed();
 }
 
+/** Anyone texting for the first time gets their way of writing, however the text got here. */
+function learnStyles(items) {
+    if (settings().realistic === false) return;
+    const names = new Set(items.filter(x => x.kind === 'sms' && !x.group && (x.app ?? 'messages') === 'messages' && x.contact).map(x => x.contact));
+    for (const name of names) {
+        if (state().styles?.[norm(name)]) continue;
+        ensureSchedule(name).then(changed).catch(e => {
+            console.warn('[Phone] texting style failed', e);
+            toastr.warning(`Couldn't write how ${name} texts: ${e?.message ?? e}`, 'Phone');
+        });
+    }
+}
+
 /** A held-back text's turn has come. */
 function arrive(it) {
     if (!hasChat() || !state().items.includes(it)) return;
@@ -94,6 +108,7 @@ function onMessage(mesId, { notify = true, reanchorAfter = true } = {}) {
         const later = notify && settings().realistic !== false ? paceItems(added) : [];
         if (notify) notifyItems(added.filter(x => !later.includes(x)));
         for (const it of later) setTimeout(() => arrive(it), it.showAt - Date.now());
+        learnStyles(added);
         if (later.length) saveState();
         autoImages(added);
     } else {

@@ -51,8 +51,17 @@ export function currentBlock(name, date = new Date()) {
     return null;
 }
 
+const writingStyle = new Map();
+
 /** Creates a contact's daily routine and texting style, on the first message to them. */
-export async function ensureSchedule(name) {
+export function ensureSchedule(name) {
+    // Asked twice at once (message sent + reply being prepared): only one request.
+    const key = `${freeSession()?.id ?? ctx().getCurrentChatId?.()}:${norm(name)}`;
+    if (!writingStyle.has(key)) writingStyle.set(key, createSchedule(name).finally(() => writingStyle.delete(key)));
+    return writingStyle.get(key);
+}
+
+async function createSchedule(name) {
     const st = state();
     st.schedules ??= {};
     st.styles ??= {};
@@ -105,7 +114,7 @@ export function realismNote(name) {
     const roll = galleryOf(name);
     const time = new Date().toTimeString().slice(0, 5);
     return `[Realism, overrides anything above: it is ${time}.${b ? ` ${name} is currently: ${b.activity}.` : ''}${style ? `\nHow ${name} texts. Write exactly like this from the very first message (spelling, punctuation, length, slang), this matters more than the card's way of narrating: ${style}` : ''}
-Reply like a real person on their phone, not like a story: no narration, no speeches. How many messages, how long and in what tone depend on this style, on what they are doing right now and on what was sent. Put each separate message on its own line. To send a photo: <sms from="${name}" image="what it shows">optional caption</sms>. A photo is taken right now where you are, so the description says the place and what you are wearing there; if you send one you already have instead, add saved="true" and say so in the caption.${roll.length ? ` Already in your gallery (to send one, copy its description exactly into image): ${roll.map(d => `"${d}"`).join('; ')}.` : ''} A voice message (French: "vocal") is NOT a phone call: when asked for one, never use <call>, send <sms from="${name}" voice="true">the words they say</sms>. Only if noises would really be heard where they are, add sounds="rain, dog barking" (up to 3 short English names).${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''}]`;
+Reply like a real person on their phone, not like a story: no narration, no speeches. How many messages, how long and in what tone depend on this style, on what they are doing right now and on what was sent. Put each separate message on its own line. To send a photo: <sms from="${name}" image="what it shows">optional caption</sms>. A photo is taken right now where you are, so the description says the place and what you are wearing there; if you send one you already have instead, add saved="true" and say so in the caption.${roll.length ? ` Already in your gallery (to send one, copy its description exactly into image): ${roll.map(d => `"${d}"`).join('; ')}.` : ''} A voice message (French: "vocal") is NOT a phone call: when asked for one, never use <call>, send <sms from="${name}" voice="true">the words they say</sms>. Always add sounds="..." to it: 1 to 3 short English names of what is heard behind your voice where you are right now (e.g. classroom chatter, rain, dog barking).${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''}]`;
 }
 
 export function realisticOn() {

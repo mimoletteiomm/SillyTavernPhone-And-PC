@@ -1,7 +1,7 @@
 // Voice messages with ElevenLabs, with ambient sounds under the voice.
 // Nothing is generated (or spent) until ▶ is pressed, and everything generated is
 // kept in this browser so replaying is free.
-import { changed, liveItems, people, persona, saveSettings, saveState, settings, userName } from './core.js';
+import { changed, liveItems, people, persona, saveSettings, saveState, settings, state, userName } from './core.js';
 import { navigate } from './ui/state.js';
 import { esc, norm } from './util.js';
 
@@ -113,6 +113,19 @@ let loading = null;
 
 const level = percent => Math.max(0, Number(percent) || 0) / 100;
 
+/** The model didn't name any noise: pick some from what they are doing now. */
+async function chooseSounds(it, who) {
+    const d = new Date();
+    const now = d.getHours() * 60 + d.getMinutes();
+    const block = (state().schedules?.[norm(who)] ?? []).find(b => (b.from <= b.to ? now >= b.from && now < b.to : now >= b.from || now < b.to));
+    const known = soundNames(who);
+    // Loaded here: a top-level import would loop back to the apps that import this file.
+    const { llm } = await import('./llm.js');
+    const out = await llm(`${who} records a voice message${block ? ` while: ${block.activity}` : ''}. They say: "${it.text.slice(0, 500)}"\nName 1 or 2 background noises heard behind their voice, in short plain English, separated by commas.${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''} Answer with the names only.`, { raw: true, maxTokens: 2000 });
+    it.sounds = soundList(String(out).split('\n').filter(Boolean).pop()?.replace(/[.*]/g, '')).slice(0, 2).join(', ');
+    saveState();
+}
+
 /** Must run inside the tap, before any waiting, or the phone stays silent. */
 function wake() {
     ac ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -183,6 +196,14 @@ async function play(id) {
         const text = it.text.replace(/\*/g, '').slice(0, 1200);
         const voice = await speech(voiceFor(who), text);
         const sounds = [];
+        // Never set (not the same as removed by hand): choose them now.
+        if (it.dir === 'in' && it.sounds === undefined) {
+            try {
+                await chooseSounds(it, who);
+            } catch (e) {
+                toastr.warning(`No ambient sound: ${e?.message ?? e}`, 'Phone');
+            }
+        }
         for (const name of soundList(it.sounds)) {
             try {
                 sounds.push(await sound(name, who));

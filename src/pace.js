@@ -4,7 +4,7 @@
 
 /** How long it takes them to type this one, in milliseconds. */
 export function typingTime(it) {
-    return Math.min(9000, 1500 + String(it.text ?? '').length * 70);
+    return Math.min(20000, 4000 + String(it.text ?? '').length * 120);
 }
 
 export const isTyping = (it, now = Date.now()) => it.showAt > now;
