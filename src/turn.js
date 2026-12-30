@@ -11,6 +11,7 @@ import { changed, chatCharacters, commitPending, ctx, findGroup, isFree, isUser,
 import { cardFor } from './context.js';
 import { updateInjection } from './inject.js';
 import { llm } from './llm.js';
+import { currentBlock, ensureSchedule, prepareFreeCard, realismNote, realisticOn, replyDelay, trimReply } from './realism.js';
 import { APP_NAMES, hasTags } from './parse.js';
 import { ui } from './ui/state.js';
 import { sameName } from './util.js';
@@ -203,6 +204,57 @@ function normaliseReply(raw, target) {
 
 let delivering = false;
 
+/** Generates the other side's answer and files it. */
+async function answer(target, what, sentIds) {
+    ui.typing = target;
+    changed();
+    const group = findGroup(target.contact);
+    const prompt = sub(promptText(group ? 'replyGroup' : 'reply'), {
+        contact: target.contact,
+        members: group ? group.members.join(', ') : '',
+        what,
+    });
+    // A contact who isn't part of this chat still needs their own card to sound like themselves.
+    const outsiders = (group ? group.members : [target.contact]).filter(n => !isChatCharacter(n)).slice(0, 3);
+    for (const n of outsiders) await prepareFreeCard(n);
+    const cards = outsiders.map(cardFor).filter(Boolean);
+    const note = realisticOn() && !group ? realismNote(target.contact) : '';
+    const raw = await llm([prompt, ...cards, note].filter(Boolean).join('\n\n'), { asCharacter: group ? null : target.contact, maxTokens: Number(settings().replyTokens) || 600 });
+    const reply = normaliseReply(raw, target);
+    state().items.filter(x => sentIds.includes(x.id)).forEach(x => {
+        x.seen = true;
+    });
+    if (reply.silent) {
+        saveState();
+        return;
+    }
+    ui.typing = null;
+    const mes = note ? trimReply(reply.mes) : reply.mes;
+    await pushMessage({ ...speakerFor(group ? (group.members[0] ?? target.contact) : target.contact), is_user: false, mes, extra: { stp_reply: target } });
+}
+
+/** Sends the answers whose time has come (called on a timer). */
+export async function deliverDue() {
+    const st = state();
+    const next = (st.waiting ?? []).find(w => w.due <= Date.now());
+    if (!next || isGenerating()) return false;
+    st.waiting = st.waiting.filter(w => w !== next);
+    delivering = true;
+    try {
+        await answer(next.target, next.what, next.sentIds);
+    } catch (e) {
+        console.error('[Phone] delayed reply failed', e);
+        toastr.error(String(e?.message ?? e), '📱 Couldn\'t get a reply');
+    } finally {
+        delivering = false;
+        ui.typing = null;
+        saveState();
+        updateInjection();
+        changed();
+    }
+    return true;
+}
+
 /**
  * Delivers everything queued right now and gets the reply.
  * @returns {Promise<boolean>} true if something was sent
@@ -225,29 +277,29 @@ export async function deliverNow() {
         target = replyTarget(committed);
         if (!target) return true;
 
-        ui.typing = target;
-        changed();
-        const group = findGroup(target.contact);
-        const prompt = sub(promptText(group ? 'replyGroup' : 'reply'), {
-            contact: target.contact,
-            members: group ? group.members.join(', ') : '',
-            what: outboxTranscript(committed).replace(/\*\*/g, ''),
-        });
-        // A contact who isn't part of this chat still needs their own card to sound like themselves.
-        const outsiders = (group ? group.members : [target.contact]).filter(n => !isChatCharacter(n));
-        const cards = outsiders.slice(0, 3).map(cardFor).filter(Boolean);
-        const raw = await llm([prompt, ...cards].join('\n\n'), { asCharacter: group ? null : target.contact, maxTokens: Number(settings().replyTokens) || 600 });
-        const reply = normaliseReply(raw, target);
-        const outgoing = committed.filter(x => x.kind === 'sms' && sameName(x.contact, target.contact));
-        outgoing.forEach(x => {
-            x.seen = true;
-        });
-        if (reply.silent) {
+        const what = outboxTranscript(committed).replace(/\*\*/g, '');
+        const sentIds = committed.filter(x => x.kind === 'sms' && sameName(x.contact, target.contact)).map(x => x.id);
+        const texting = !findGroup(target.contact) && committed.every(x => x.kind !== 'call');
+        if (texting && realisticOn()) {
+            try {
+                await ensureSchedule(target.contact);
+            } catch (e) {
+                console.warn('[Phone] no routine for this contact', e);
+            }
+            // The answer waits until they would really look at their phone.
+            const st = state();
+            const waiting = st.waiting ??= [];
+            const earlier = waiting.find(w => sameName(w.target.contact, target.contact));
+            if (earlier) {
+                earlier.what += `\n${what}`;
+                earlier.sentIds.push(...sentIds);
+            } else {
+                waiting.push({ target, what, sentIds, due: Date.now() + replyDelay(currentBlock(target.contact)) });
+            }
             saveState();
             return true;
         }
-        ui.typing = null;
-        await pushMessage({ ...speakerFor(group ? (group.members[0] ?? target.contact) : target.contact), is_user: false, mes: reply.mes, extra: { stp_reply: target } });
+        await answer(target, what, sentIds);
         return true;
     } catch (e) {
         console.error('[Phone] delivery failed', e);

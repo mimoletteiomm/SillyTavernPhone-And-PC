@@ -2,6 +2,7 @@
 import { changed, chatCharacters, isUser, liveItems, nextId, people, promptText, saveState, state, sub, userName } from './core.js';
 import { storyContext } from './context.js';
 import { llm } from './llm.js';
+import { prepareFreeCard } from './realism.js';
 import { autoImages } from './images.js';
 import { updateInjection } from './inject.js';
 import { arr, norm, parseAgo, parseJson, sameName, str, toMoney, toNum } from './util.js';
@@ -40,6 +41,7 @@ export async function runJson(key, vars = {}, { busyKey = key, asCharacter = nul
     try {
         // Card-only for chats without an intro, card + intro, or card + chat history.
         const template = promptText(key);
+        await prepareFreeCard(asCharacter ?? vars.name ?? null);
         const context = storyContext(asCharacter ?? vars.name ?? null);
         const prompt = sub(`${template.includes('{{context}}') ? template : `${template}\n\n{{context}}`}${note ? `\n\n${note}` : ''}`, { ...vars, context });
         quietDepth++;

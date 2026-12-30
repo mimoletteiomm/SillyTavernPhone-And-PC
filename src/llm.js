@@ -29,7 +29,8 @@ function history(limit) {
 }
 
 /** The prompt as chat messages: who's who, the phone's state, recent chat, then the request. */
-function buildMessages(prompt) {
+function buildMessages(prompt, raw = false) {
+    if (raw) return [{ role: 'user', content: prompt }];
     const c = ctx();
     const s = settings();
     const cards = chatCharacters().slice(0, 4).map(cardFor).filter(Boolean);
@@ -49,9 +50,9 @@ function buildMessages(prompt) {
     ];
 }
 
-async function viaProfile(profileId, prompt, maxTokens) {
+async function viaProfile(profileId, prompt, maxTokens, raw) {
     const c = ctx();
-    const messages = buildMessages(prompt);
+    const messages = buildMessages(prompt, raw);
     const service = c.ConnectionManagerRequestService;
     const built = service.constructPrompt ? service.constructPrompt(messages, profileId) : messages;
     const result = await service.sendRequest(profileId, built, maxTokens, { includePreset: true, includeInstruct: true, stream: settings().streamPhone !== false });
@@ -79,11 +80,11 @@ function canStream() {
  * like a chat reply. SillyTavern's own quiet prompts aren't streamed, and some
  * providers and proxies drop long non-streamed requests ("Bad Gateway").
  */
-async function viaStream(prompt, maxTokens) {
+async function viaStream(prompt, maxTokens, raw) {
     const c = ctx();
     const service = c.ChatCompletionService;
     const payload = await service.presetToGeneratePayload({}, {}, {
-        messages: buildMessages(prompt),
+        messages: buildMessages(prompt, raw),
         model: c.getChatCompletionModel(),
         max_tokens: maxTokens,
         stream: true,
@@ -122,7 +123,7 @@ export function llm(prompt, opts = {}) {
         await waitForChat();
         check();
         // The user's steering (facts, a one-off direction) goes last, where it weighs most.
-        const steer = guidanceFor();
+        const steer = opts.raw ? '' : guidanceFor();
         const full = steer ? `${prompt}\n\n${steer}` : prompt;
         try {
             const out = await withRetries(() => generate(full, opts));
@@ -186,17 +187,17 @@ async function generate(prompt, opts = {}) {
     }
 }
 
-async function generateRaw(prompt, { asCharacter = null, maxTokens = null } = {}) {
+async function generateRaw(prompt, { asCharacter = null, maxTokens = null, raw = false } = {}) {
     const c = ctx();
     const s = settings();
     const tokens = Number(maxTokens) || Number(s.peekTokens) || 1200;
     const profileId = s.phoneProfile;
     if (profileId && c.ConnectionManagerRequestService && phoneProfiles().some(p => p.id === profileId)) {
-        return stripReasoning(await viaProfile(profileId, prompt, tokens));
+        return stripReasoning(await viaProfile(profileId, prompt, tokens, raw));
     }
     if (canStream()) {
         try {
-            const text = stripReasoning(await viaStream(prompt, tokens));
+            const text = stripReasoning(await viaStream(prompt, tokens, raw));
             if (text) return text;
             console.warn('[Phone] streamed request came back empty; trying a quiet prompt');
         } catch (e) {
@@ -204,7 +205,7 @@ async function generateRaw(prompt, { asCharacter = null, maxTokens = null } = {}
         }
     }
     // SillyTavern's quiet prompts include the open chat, which free mode must not see.
-    if (freeSession()) return stripReasoning(await c.generateRaw({ prompt: buildMessages(prompt), responseLength: tokens }));
+    if (raw || freeSession()) return stripReasoning(await c.generateRaw({ prompt: buildMessages(prompt, raw), responseLength: tokens }));
     let forceChId = null;
     if (c.groupId && asCharacter) {
         const idx = c.characters.findIndex(x => sameName(x.name, asCharacter));

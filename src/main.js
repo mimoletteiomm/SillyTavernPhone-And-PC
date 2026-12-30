@@ -17,7 +17,7 @@ import { ignoringIntro, introMessages } from './context.js';
 import { isPhoneRequest } from './llm.js';
 import { fillDevice, parseDuration, timeSkip } from './apps/time.js';
 import { addFact, setNextGuide } from './guide.js';
-import { applyChatHiding, currentContact, isPhoneOnly, setPhoneOnly } from './turn.js';
+import { applyChatHiding, currentContact, deliverDue, isPhoneOnly, setPhoneOnly } from './turn.js';
 import { maybeSpam } from './apps/extras.js';
 import { debounce, norm, sameName } from './util.js';
 
@@ -251,4 +251,7 @@ export async function init() {
     registerSlashCommand();
     exposeApi();
     onChatChanged();
+    setInterval(() => {
+        if (settings().enabled && hasChat()) deliverDue();
+    }, 5000);
 }

@@ -4,6 +4,7 @@
 // - "story": an ongoing chat → the card plus the chat so far
 import { chatCharacters, ctx, freeSession, introMessages, isUser, persona, settings, userName } from './core.js';
 import { sameName } from './util.js';
+import { freeCardText } from './realism.js';
 
 const CARD_LIMIT = 2000;
 
@@ -32,6 +33,14 @@ function clip(text, limit = CARD_LIMIT) {
 
 /** Card fields for a character (never the first message or alternate greetings). */
 export function cardFor(name) {
+    const card = fullCard(name);
+    // Free mode never sends the original card: its world would clash with the user's.
+    if (!card || !freeSession()) return card;
+    const person = freeCardText(name, card);
+    return person ? `<${name}>\n${person}\n</${name}>` : null;
+}
+
+export function fullCard(name) {
     const c = ctx();
     const chid = c.characters?.findIndex(x => sameName(x.name, name));
     if (chid === undefined || chid < 0) return null;

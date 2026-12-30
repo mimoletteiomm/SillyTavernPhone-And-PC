@@ -1,4 +1,5 @@
 import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, freeBook, newWorld, deleteWorld, saveSettings } from '../core.js';
+import { currentBlock, realisticOn, STATUS_LABEL } from '../realism.js';
 import { autoImages } from '../images.js';
 import { isInstant, isPhoneOnly, rememberContact, sendTurn } from '../turn.js';
 import { updateInjection } from '../inject.js';
@@ -106,6 +107,7 @@ function renderList() {
     return `${header('Messages', { large: true, actions: iconBtn('fa-solid fa-user-group', 'msg-group-toggle', 'New group') + iconBtn('fa-solid fa-pen-to-square', 'msg-new-toggle', 'New message') })}
         <div class="stp-scroll" data-scroll="messages">
             ${freeCard()}
+            ${realismCard()}
             ${freeSession() ? '' : modeCard()}
             ${newForm}
             ${groupForm}
@@ -120,6 +122,19 @@ export function splitView(list, main, icon, placeholder) {
         <div class="stp-pane-list">${list}</div>
         <div class="stp-pane-main">${main || `<div class="stp-pane-empty"><i class="${icon}"></i><span>${esc(placeholder)}</span></div>`}</div>
     </div>`;
+}
+
+/** The switch for slow, short, human replies. */
+function realismCard() {
+    const on = realisticOn();
+    return `<button class="stp-mode-card ${on ? 'stp-on' : ''}" data-act="realism-toggle">
+        <span class="stp-mode-icon"><i class="fa-solid fa-clock"></i></span>
+        <span class="stp-row-main">
+            <span class="stp-row-title">Realistic replies</span>
+            <span class="stp-row-sub">Short answers, when they are available</span>
+        </span>
+        <span class="stp-switch ${on ? 'stp-on' : ''}"><i></i></span>
+    </button>`;
 }
 
 function openWorld(id, edit) {
@@ -253,7 +268,9 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
     const photoMode = ui.params.photoMode;
     const phoneOnly = isPhoneOnly();
     const group = findGroup(contact);
-    const head = title ?? `<span class="stp-thread-head">${threadAvatar(contact, 'sm')}<span>${esc(contact)}</span>${group ? `<small class="stp-muted">${esc(group.members.join(', '))}</small>` : ''}</span>`;
+    const block = !group && realisticOn() ? currentBlock(contact) : null;
+    const status = block ? `<small class="stp-muted">${STATUS_LABEL[block.status]} · ${esc(block.activity)}</small>` : '';
+    const head = title ?? `<span class="stp-thread-head">${threadAvatar(contact, 'sm')}<span>${esc(contact)}</span>${status}${group ? `<small class="stp-muted">${esc(group.members.join(', '))}</small>` : ''}</span>`;
     const actions = (app === 'messages' ? iconBtn('fa-solid fa-phone', 'msg-call', `Call ${contact}`, `data-contact="${esc(contact)}"`) : '')
         + iconBtn('fa-regular fa-trash-can', 'msg-delete-thread', 'Delete conversation', `data-app="${app}" data-contact="${esc(contact)}"`);
     return `${header(head, { actions })}
@@ -301,6 +318,15 @@ export default {
         return renderList();
     },
     actions: {
+        'realism-toggle': () => {
+            settings().realistic = !realisticOn();
+            // Anything still waiting goes out now.
+            if (!settings().realistic) (state().waiting ?? []).forEach(w => {
+                w.due = 0;
+            });
+            saveSettings();
+            changed();
+        },
         'free-toggle': () => {
             setFree(!freeSession());
             delete ui.drafts['free:world'];
