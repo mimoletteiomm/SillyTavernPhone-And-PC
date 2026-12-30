@@ -139,7 +139,7 @@ export const defaultSettings = {
     // photos
     images: true,
     imageProvider: 'auto',
-    imageAuto: 'texts',
+    imageAuto: 'off',
     imageAppearance: true,
     imagePrompt: '{{desc}}, candid smartphone photo',
     imageCommand: '/imagine quiet=true {{prompt}}',
@@ -174,6 +174,11 @@ export function settings() {
     const s = es[MODULE];
     for (const [k, v] of Object.entries(defaultSettings)) {
         if (s[k] === undefined) s[k] = structuredClone(v);
+    }
+    // Pictures cost credits: turn the old automatic default off once.
+    if (!s.autoImagesAsked) {
+        s.imageAuto = 'off';
+        s.autoImagesAsked = true;
     }
     // v0.1 stored these at the top level.
     if (typeof s.instructions === 'string' && s.instructions && !s.prompts.instructions && s.instructions !== DEFAULT_PROMPTS.instructions) {

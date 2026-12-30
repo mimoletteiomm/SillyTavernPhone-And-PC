@@ -61,6 +61,15 @@ export function imageAvailable() {
     return settings().images && !!resolveProvider();
 }
 
+export function anyImageBusy() {
+    return busy.size > 0;
+}
+
+/** Whether pictures will be made by Opus Pro. */
+export function usesOpusPro() {
+    return settings().images && resolveProvider() === 'ext:opus-pro';
+}
+
 export function imageBusy(id) {
     return busy.has(id);
 }
@@ -200,6 +209,11 @@ async function runProvider(provider, prompt, target) {
 export function generateImage(id, { quiet = false } = {}) {
     const target = findById(id);
     if (!target || !target.image || busy.has(id)) return;
+    // One picture at a time: extra taps are ignored, never lined up to spend more.
+    if (!quiet && busy.size) {
+        toastr.info('A picture is already being made. Tap again when it is done.', 'Phone');
+        return;
+    }
     const provider = settings().images ? resolveProvider() : null;
     if (!provider) {
         if (!quiet) toastr.warning('Pick an image provider under Extensions → Phone & PC → Photos.', 'Phone');
@@ -227,6 +241,10 @@ export function generateImage(id, { quiet = false } = {}) {
 export function retakeImage(id) {
     const target = findById(id);
     if (!target) return;
+    if (busy.size) {
+        toastr.info('A picture is already being made. Try again when it is done.', 'Phone');
+        return;
+    }
     delete target.imageUrl;
     target.imageSeed = (target.imageSeed ?? 0) + 1;
     saveState();

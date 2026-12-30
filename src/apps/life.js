@@ -4,7 +4,7 @@ import { isBusy, locate } from '../gen.js';
 import { avatar, button, empty, header, iconBtn, input, moreButton, photo, tabs, textarea } from '../ui/kit.js';
 import { clearDrafts, navigate, ui } from '../ui/state.js';
 import { currentChatImages, galleryImages, reloadGallery } from '../gallery.js';
-import { generateImage, imageAvailable, persist } from '../images.js';
+import { anyImageBusy, generateImage, imageAvailable, persist, usesOpusPro } from '../images.js';
 import { ago, esc, norm, seeded } from '../util.js';
 
 // --------------------------------------------------------------------- Locate
@@ -88,7 +88,16 @@ function refsSwitch() {
 }
 
 function createBox() {
-    return `${refsSwitch()}<div class="stp-card stp-form">
+    const linked = `<div class="stp-muted stp-small stp-pad">${usesOpusPro() ? '✅ Connected to Opus Pro' : '⚠️ Not connected to Opus Pro (update it and reload)'}</div>`;
+    const auto = settings().imageAuto !== 'off';
+    const autoSwitch = `<button class="stp-mode-card ${auto ? 'stp-on' : ''}" data-act="photo-auto">
+        <span class="stp-row-main">
+            <span class="stp-row-title">Automatic photos</span>
+            <span class="stp-row-sub">${auto ? 'On: bots\' photos spend Anlas by themselves' : 'Off: nothing is made until you tap'}</span>
+        </span>
+        <span class="stp-switch ${auto ? 'stp-on' : ''}"><i></i></span>
+    </button>`;
+    return `${linked}${autoSwitch}${refsSwitch()}<div class="stp-card stp-form">
         <label>Create a picture</label>
         ${textarea('photo:new', 'Describe it...', { rows: 3 })}
         ${button('Create', 'photo-create', { small: true, icon: 'fa-solid fa-wand-magic-sparkles' })}
@@ -149,6 +158,11 @@ export const photosApp = {
                 toastr.error(String(e?.message ?? e), 'Photos');
             }
         },
+        'photo-auto': () => {
+            settings().imageAuto = settings().imageAuto === 'off' ? 'texts' : 'off';
+            saveSettings();
+            changed();
+        },
         'photo-refs': () => {
             settings().imageRefs = !settings().imageRefs;
             saveSettings();
@@ -158,6 +172,7 @@ export const photosApp = {
             const desc = String(ui.drafts['photo:new'] ?? '').trim();
             if (!desc) return toastr.info('Describe the picture first.', 'Photos');
             if (!imageAvailable()) return toastr.info('Set up image generation first (phone Settings).', 'Photos');
+            if (anyImageBusy()) return toastr.info('A picture is already being made.', 'Photos');
             const st = state();
             const item = { id: nextId(st), kind: 'photo', from: userName(), image: desc, source: 'user', status: 'sent', read: true, anchor: null, time: Date.now() };
             st.items.push(item);
