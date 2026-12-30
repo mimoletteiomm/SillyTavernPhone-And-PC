@@ -1,4 +1,5 @@
 import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, freeBook, newWorld, deleteWorld, saveSettings } from '../core.js';
+import { voiceActions, voiceBubble } from '../voice.js';
 import { fullCard } from '../context.js';
 import { currentBlock, freeCardText, setFreeCardText, prepareFreeCard, ensureSchedule, realisticOn, STATUS_LABEL } from '../realism.js';
 import { autoImages } from '../images.js';
@@ -229,7 +230,7 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
         const groupedTop = prev && prev.dir === it.dir && !sep;
         const groupedBottom = next && next.dir === it.dir;
         const photoHtml = it.image ? photoBubble(it) : '';
-        const textHtml = it.voice ? voiceBubble(it) : it.text ? `<div class="stp-bubble">${fmt(it.text)}</div>` : '';
+        const textHtml = it.voice ? voiceBubble(it, fmt(it.text)) : it.text ? `<div class="stp-bubble">${fmt(it.text)}</div>` : '';
         const cls = `${groupedTop ? 'stp-g-top' : ''} ${groupedBottom ? 'stp-g-bottom' : ''}`;
         const theirs = reactions.get(it.id);
         if (it.dir === 'out') {
@@ -317,13 +318,6 @@ function photoBubble(it) {
 
 const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '😡', '🔥'];
 
-function voiceBubble(it) {
-    const bars = Array.from({ length: 22 }, (_, k) => `<i style="height:${5 + ((k * 7 + it.text.length) % 15)}px"></i>`).join('');
-    const secs = Math.max(2, Math.round(it.text.split(/\s+/).length / 2.5));
-    return `<div class="stp-bubble stp-voice"><span class="stp-voice-play"><i class="fa-solid fa-play"></i></span><span class="stp-voice-wave">${bars}</span><span class="stp-voice-time">0:${String(secs).padStart(2, '0')}</span></div>
-        <div class="stp-voice-text">“${fmt(it.text)}”</div>`;
-}
-
 export default {
     id: 'messages',
     label: 'Messages',
@@ -387,6 +381,7 @@ export default {
             }
             changed();
         },
+        ...voiceActions,
         'realism-toggle': () => {
             settings().realistic = !realisticOn();
             // Anything still waiting goes out now.

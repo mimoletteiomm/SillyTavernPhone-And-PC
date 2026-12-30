@@ -118,7 +118,8 @@ export function processMessage(mesId) {
                 const base = { kind: 'sms', app, from: fromUser ? user : from, contact, dir, read: fromUser, ...(groupName ? { group: true } : {}) };
                 if (voice) {
                     // A voice message is one bubble; its text is the transcript.
-                    found.push({ ...base, text: body.replace(/\s*\n+\s*/g, ' '), voice: true });
+                    const sounds = a.sounds || a.ambience || '';
+                    found.push({ ...base, text: body.replace(/\s*\n+\s*/g, ' '), voice: true, ...(sounds ? { sounds } : {}) });
                 } else {
                     const lines = body.split(/\n+/).map(x => x.trim()).filter(Boolean);
                     if (image) found.push({ ...base, text: lines.shift() ?? '', image });

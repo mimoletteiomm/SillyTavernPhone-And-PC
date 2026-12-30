@@ -157,6 +157,12 @@ export const defaultSettings = {
     prompts: {},
     // contacts chosen from the character library, kept per persona
     personaContacts: {},
+    // voice messages (ElevenLabs)
+    elevenKey: '',
+    voiceModel: 'eleven_multilingual_v2',
+    voices: {},
+    voiceVolume: 100,
+    ambienceVolume: 50,
     // send Opus Pro's reference images with phone pictures (costs more)
     imageRefs: false,
     // one short answer, after a delay that follows the contact's daily routine

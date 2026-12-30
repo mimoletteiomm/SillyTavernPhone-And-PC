@@ -8,6 +8,7 @@ import { fillCard } from './time.js';
 import { facts, nextGuide } from '../guide.js';
 import { draft } from '../ui/state.js';
 import { SKINS, WALLPAPERS, wallpaperCss } from '../ui/theme.js';
+import { voiceSettingsCard } from '../voice.js';
 import { esc, toMoney } from '../util.js';
 
 function toggleRow(key, label, sub = '') {
@@ -98,6 +99,8 @@ export default {
                 ${sectionLabel('This chat')}
                 <div class="stp-card stp-list-card">${modeCard()}</div>
                 <div class="stp-card stp-list-card">${toggleRow('focusPhoneOnly', 'Centre the device in phone-only mode', 'Dims the chat behind it')}</div>
+                ${sectionLabel('Voice messages')}
+                ${voiceSettingsCard()}
                 ${sectionLabel('Your device')}
                 ${fillCard()}
                 ${sectionLabel('Reset')}

@@ -1,5 +1,6 @@
 // Making contacts behave like people: short replies, a daily routine that decides
 // how fast they answer, and (in free mode) a card stripped of its original world.
+import { soundNames } from './voice.js';
 import { ctx, freeSession, saveSettings, saveState, settings, state } from './core.js';
 import { fullCard } from './context.js';
 import { llm } from './llm.js';
@@ -88,9 +89,10 @@ export function replyDelay(block, random = Math.random) {
 export function realismNote(name) {
     const b = currentBlock(name);
     const style = state().styles?.[norm(name)];
+    const known = soundNames(name);
     const time = new Date().toTimeString().slice(0, 5);
     return `[Realism, overrides anything above: it is ${time}.${b ? ` ${name} is currently: ${b.activity}.` : ''}${style ? `\nHow ${name} texts, follow it closely: ${style}` : ''}
-Reply like a real person on their phone, not like a story: no narration, no speeches. How many messages, how long and in what tone depend on this style, on what they are doing right now and on what was sent. Put each separate message on its own line. To send a photo: <sms from="${name}" image="what it shows">optional caption</sms>.]`;
+Reply like a real person on their phone, not like a story: no narration, no speeches. How many messages, how long and in what tone depend on this style, on what they are doing right now and on what was sent. Put each separate message on its own line. To send a photo: <sms from="${name}" image="what it shows">optional caption</sms>. To send a voice message: <sms from="${name}" voice="true">the words they say</sms>. Only if noises would really be heard where they are, add sounds="rain, dog barking" (up to 3 short English names).${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''}]`;
 }
 
 export function realisticOn() {
