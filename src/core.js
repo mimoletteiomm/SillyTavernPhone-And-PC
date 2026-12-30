@@ -159,7 +159,7 @@ export const defaultSettings = {
     personaContacts: {},
     // voice messages (ElevenLabs)
     elevenKey: '',
-    voiceModel: 'eleven_multilingual_v2',
+    voiceModel: 'eleven_v4',
     voices: {},
     voiceVolume: 100,
     ambienceVolume: 50,
@@ -190,6 +190,11 @@ export function settings() {
     if (!s.ownPhotos) {
         s.adoptChatImages = false;
         s.ownPhotos = true;
+    }
+    // v2 reads flatly and ignores emotion tags: move to v4 once.
+    if (!s.emotionVoice) {
+        if (s.voiceModel === 'eleven_multilingual_v2') s.voiceModel = 'eleven_v4';
+        s.emotionVoice = true;
     }
     // v0.1 stored these at the top level.
     if (typeof s.instructions === 'string' && s.instructions && !s.prompts.instructions && s.instructions !== DEFAULT_PROMPTS.instructions) {

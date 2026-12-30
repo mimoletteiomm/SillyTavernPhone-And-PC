@@ -46,7 +46,7 @@ export const PROMPT_LABELS = {
 
 export const DEFAULT_PROMPTS = {
     instructions: `[Phone system: {{user}} has a smartphone. When it fits the story (e.g. characters are apart), characters can use their phones by writing these tags anywhere in a reply. The tags are hidden from the story text and shown on {{user}}'s phone.
-- Text {{user}}: <sms from="Name">message</sms> (each line = one bubble). Send a picture by adding image="what the photo shows"; a voice message ("vocal", never a <call>) with voice="true" (add sounds="rain, dog barking": 1 to 3 short English names of what is heard behind their voice right now); in a group chat add chat="Group name".
+- Text {{user}}: <sms from="Name">message</sms> (each line = one bubble). Send a picture by adding image="what the photo shows"; a voice message ("vocal", never a <call>) with voice="true" (include emotion tags such as [laughs] or [sighs] in the words) (add sounds="rain, dog barking": 1 to 3 short English names of what is heard behind their voice right now); in a group chat add chat="Group name".
 - React to {{user}}'s latest text: <react from="Name" emoji="❤️"/>
 - Call {{user}}: <call from="Name" status="missed">optional voicemail</call> (status: missed, answered or declined).
 - Post online: <post app="x|instagram|reddit" from="Name">text</post> (Reddit: title="..." sub="r/..."; Instagram/X photo: image="...").

@@ -33,7 +33,7 @@ export function notifyItems(items) {
             if (ui.open && ui.view === 'thread' && sameName(ui.params.contact, it.contact) && ui.app === app) continue;
             const key = `${app}:${norm(it.contact)}`;
             if (!texts.has(key)) texts.set(key, { app, contact: it.contact, lines: [] });
-            texts.get(key).lines.push(it.image ? `📷 ${it.text || 'Photo'}` : it.text);
+            texts.get(key).lines.push(it.image ? `📷 ${it.text || 'Photo'}` : it.voice ? it.text.replace(/\[[^\]\n]{1,40}\]/g, '').trim() : it.text);
         } else if (it.kind === 'call' && it.dir === 'in') {
             notes.push({ app: 'phone', icon: 'fa-solid fa-phone', title: it.contact, text: it.status === 'missed' ? `Missed call${it.text ? ' · voicemail' : ''}` : 'Called you', go: () => navigate('phone') });
         } else if (it.kind === 'pay' && isUser(it.to) && !isUser(it.from)) {

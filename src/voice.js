@@ -105,6 +105,33 @@ async function sound(name, contact) {
         ?? makeSound(name, isPrivate(name) ? bot : '');
 }
 
+// ---------------------------------------------------------------- emotion
+
+/** The words without the [emotion] tags: what is shown on screen. */
+export const plain = text => String(text ?? '').replace(/\[[^\]\n]{1,40}\]/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+
+const actsTags = () => /^eleven_v[34]/.test(settings().voiceModel);
+const bare = text => plain(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/** What is sent to the voice. Older messages get their tags added once. */
+async function spokenText(it, who) {
+    const words = it.text.replace(/\*/g, '').slice(0, 1200);
+    if (!actsTags()) return plain(words);
+    if (/\[[^\]\n]{1,40}\]/.test(words)) return words;
+    if (it.spoken && bare(it.spoken) === bare(words)) return it.spoken;
+    try {
+        const { llm } = await import('./llm.js');
+        const out = String(await llm(`This is a voice message said by ${who}. Add emotion tags in square brackets, in English, such as [laughs], [whispers], [sighs], [excited], [sad], [annoyed], [nervous], [softly], before the phrases they colour, fitting how ${who} feels. Do not change, add or remove any word. Answer with the tagged message only.\n\n${words}`, { raw: true, maxTokens: 2000 })).trim();
+        if (bare(out) !== bare(words)) return words;
+        it.spoken = out;
+        saveState();
+        return out;
+    } catch (e) {
+        console.warn('[Phone] could not add emotions', e);
+        return words;
+    }
+}
+
 // ---------------------------------------------------------------- playing
 
 let ac = null;
@@ -112,6 +139,7 @@ let playing = null; // { id, nodes, voiceGain, ambience: [{ gain, key, volume }]
 let loading = null;
 // Said on screen, not only in a toast that can end up hidden behind the phone.
 const soundProblems = new Map();
+const playedWith = new Map();
 let testResult = '';
 
 const level = percent => Math.max(0, Number(percent) || 0) / 100;
@@ -201,7 +229,7 @@ async function play(id) {
     loading = id;
     changed();
     try {
-        const text = it.text.replace(/\*/g, '').slice(0, 1200);
+        const text = await spokenText(it, who);
         const voice = await speech(voiceFor(who), text);
         const sounds = [];
         // None named, and not removed by hand: choose them now.
@@ -209,12 +237,17 @@ async function play(id) {
         const problems = [];
         for (const name of soundList(it.sounds)) {
             try {
-                sounds.push(await sound(name, who));
+                // The very same sound as last time, if it is still in the library.
+                const kept = library?.find(x => x.key === it.soundKeys?.[name]);
+                sounds.push(kept ?? await sound(name, who));
             } catch (e) {
                 problems.push(`${name}: ${e?.message ?? e}`);
             }
         }
         soundProblems.set(String(it.id), problems.join(' · '));
+        it.soundKeys = Object.fromEntries(sounds.map(x => [x.name, x.key]));
+        saveState();
+        playedWith.set(String(it.id), sounds.map(x => x.name).join(', ') || 'no background sound');
         await start(id, voice, sounds);
     } finally {
         loading = null;
@@ -232,6 +265,7 @@ export function voiceBubble(it, textHtml) {
     return `<div class="stp-bubble stp-voice" data-act="voice-play" data-id="${esc(it.id)}"><span class="stp-voice-play"><i class="fa-solid ${icon}"></i></span><span class="stp-voice-wave">${bars}</span><span class="stp-voice-time">0:${String(secs).padStart(2, '0')}</span></div>
         <div class="stp-voice-text">“${textHtml}”</div>
         <div class="stp-chips">${sounds.map(n => `<button class="stp-chip" data-act="voice-sound-remove" data-id="${esc(it.id)}" data-name="${esc(n)}" title="Remove this sound">🔊 ${esc(n)} ✕</button>`).join('')}${sounds.length < MAX_SOUNDS ? `<button class="stp-chip" data-act="voice-sound-add" data-id="${esc(it.id)}">+ sound</button>` : ''}</div>
+        ${playedWith.has(String(it.id)) ? `<div class="stp-voice-text">Played with: ${esc(playedWith.get(String(it.id)))}</div>` : ''}
         ${soundProblems.get(String(it.id)) ? `<div class="stp-voice-text">⚠️ Background sound failed. ${esc(soundProblems.get(String(it.id)))}</div>` : ''}`;
 }
 

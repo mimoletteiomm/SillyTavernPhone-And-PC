@@ -1,6 +1,6 @@
 import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, freeBook, newWorld, deleteWorld, saveSettings } from '../core.js';
 import { isTyping } from '../pace.js';
-import { voiceActions, voiceBubble } from '../voice.js';
+import { plain, voiceActions, voiceBubble } from '../voice.js';
 import { fullCard } from '../context.js';
 import { currentBlock, freeCardText, setFreeCardText, prepareFreeCard, ensureSchedule, realisticOn, STATUS_LABEL } from '../realism.js';
 import { autoImages } from '../images.js';
@@ -231,7 +231,7 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
         const groupedTop = prev && prev.dir === it.dir && !sep;
         const groupedBottom = next && next.dir === it.dir;
         const photoHtml = it.image ? photoBubble(it) : '';
-        const textHtml = it.voice ? voiceBubble(it, fmt(it.text)) : it.text ? `<div class="stp-bubble">${fmt(it.text)}</div>` : '';
+        const textHtml = it.voice ? voiceBubble(it, fmt(plain(it.text))) : it.text ? `<div class="stp-bubble">${fmt(it.text)}</div>` : '';
         const cls = `${groupedTop ? 'stp-g-top' : ''} ${groupedBottom ? 'stp-g-bottom' : ''}`;
         const theirs = reactions.get(it.id);
         if (it.dir === 'out') {
