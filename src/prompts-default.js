@@ -46,7 +46,7 @@ export const PROMPT_LABELS = {
 
 export const DEFAULT_PROMPTS = {
     instructions: `[Phone system: {{user}} has a smartphone. When it fits the story (e.g. characters are apart), characters can use their phones by writing these tags anywhere in a reply. The tags are hidden from the story text and shown on {{user}}'s phone.
-- Text {{user}}: <sms from="Name">message</sms> (each line = one bubble). Send a picture by adding image="what the photo shows"; a voice message with voice="true" (if noises would really be heard behind their voice, add sounds="rain, dog barking": up to 3 short English names); in a group chat add chat="Group name".
+- Text {{user}}: <sms from="Name">message</sms> (each line = one bubble). Send a picture by adding image="what the photo shows"; a voice message ("vocal", never a <call>) with voice="true" (if noises would really be heard behind their voice, add sounds="rain, dog barking": up to 3 short English names); in a group chat add chat="Group name".
 - React to {{user}}'s latest text: <react from="Name" emoji="❤️"/>
 - Call {{user}}: <call from="Name" status="missed">optional voicemail</call> (status: missed, answered or declined).
 - Post online: <post app="x|instagram|reddit" from="Name">text</post> (Reddit: title="..." sub="r/..."; Instagram/X photo: image="...").
@@ -64,7 +64,7 @@ Characters only know about texts, payments and orders {{user}} has actually sent
     reply: `[OOC: Pause the story for a moment. {{user}} just did this on their phone:
 {{what}}
 
-Write {{contact}}'s response exactly as it would arrive on {{user}}'s phone, in character and consistent with everything that has happened. Use ONLY phone tags — usually one or more <sms from="{{contact}}">…</sms>: short, natural texting, one bubble per line, in {{contact}}'s own texting style. Add image="what the photo shows" to send a picture, or voice="true" for a voice message (with sounds="rain" naming up to 3 noises really heard around them, only if any). {{contact}} may also call, pay, react to a text with <react from="{{contact}}" emoji="❤️"/>, or use any other phone tag. If {{contact}} wouldn't answer right now (busy, asleep, upset, ignoring {{user}}), write only <silent/>. Write nothing outside the tags.]`,
+Write {{contact}}'s response exactly as it would arrive on {{user}}'s phone, in character and consistent with everything that has happened. Use ONLY phone tags — usually one or more <sms from="{{contact}}">…</sms>: short, natural texting, one bubble per line, in {{contact}}'s own texting style. Add image="what the photo shows" to send a picture, or voice="true" for a voice message (a "vocal": that is not a call) (with sounds="rain" naming up to 3 noises really heard around them, only if any). {{contact}} may also call, pay, react to a text with <react from="{{contact}}" emoji="❤️"/>, or use any other phone tag. If {{contact}} wouldn't answer right now (busy, asleep, upset, ignoring {{user}}), write only <silent/>. Write nothing outside the tags.]`,
 
     replyGroup: `[OOC: Pause the story for a moment. The group chat «{{contact}}» (members: {{members}}) just got this from {{user}}:
 {{what}}

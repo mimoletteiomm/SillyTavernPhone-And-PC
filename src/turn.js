@@ -204,6 +204,23 @@ function normaliseReply(raw, target) {
 
 let delivering = false;
 
+/** Did {{user}} just ask them to send a voice message? */
+export function asksForVocal(text) {
+    const said = String(text ?? '').replace(/\[voice message\]/gi, '');
+    return /(envoi|envoie|envoies|fais|fait|faire|send|record|veux|want)[^.!?\n]{0,40}(vocal|vocaux|voice (note|message|memo)|audio)/i.test(said)
+        || /(vocal|voice (note|message))\s*(stp|svp|pls|please|\?)/i.test(said);
+}
+
+/** Turns a call (or a plain text) into the voice message that was asked for. */
+export function asVocal(mes, contact) {
+    if (/voice\s*=\s*"?(true|yes|1)/i.test(mes)) return mes.replace(/<call\b[^>]*\/>|<call\b[^>]*>[\s\S]*?<\/call>/gi, '').trim();
+    const from = String(contact).replace(/"/g, '');
+    const spoken = /<call\b[^>]*>([\s\S]*?)<\/call>/i.exec(mes)?.[1]?.trim();
+    const rest = mes.replace(/<call\b[^>]*\/>|<call\b[^>]*>[\s\S]*?<\/call>/gi, '').trim();
+    if (spoken) return `<sms from="${from}" voice="true">${spoken}</sms>\n${rest}`.trim();
+    return rest.replace(/<(sms|text)\b(?![^>]*\bimage=)/i, '<$1 voice="true"');
+}
+
 /** Generates the other side's answer and files it. */
 async function answer(target, what, sentIds) {
     ui.typing = target;
@@ -220,8 +237,13 @@ async function answer(target, what, sentIds) {
     const cards = outsiders.map(cardFor).filter(Boolean);
     const note = realisticOn() && !group ? realismNote(target.contact) : '';
     const world = isFree() ? freeWorld() : '';
-    const raw = await llm([prompt, ...cards, world, note].filter(Boolean).join('\n\n'), { asCharacter: group ? null : target.contact, maxTokens: Number(settings().replyTokens) || 600 });
+    const generate = extra => llm([prompt, ...cards, world, note, extra].filter(Boolean).join('\n\n'), { asCharacter: group ? null : target.contact, maxTokens: Number(settings().replyTokens) || 600 });
+    const vocal = !group && asksForVocal(what);
+    const rule = vocal ? `{{user}} asked for a VOICE MESSAGE, not a phone call. Answer with <sms from="${target.contact}" voice="true">what they say out loud</sms> and no <call>.` : '';
+    let raw = await generate(sub(rule));
+    if (vocal && /<call\b/i.test(raw)) raw = await generate(sub(rule));
     const reply = normaliseReply(raw, target);
+    if (vocal && !reply.silent) reply.mes = asVocal(reply.mes, target.contact);
     state().items.filter(x => sentIds.includes(x.id)).forEach(x => {
         x.seen = true;
     });

@@ -60,11 +60,14 @@ export async function ensureSchedule(name) {
     if (st.schedules[key] && st.styles[key]) return;
     await prepareFreeCard(name);
     const card = freeSession() ? freeCardText(name, fullCard(name) ?? '') : fullCard(name);
-    const raw = await llm(`[OOC: For ${name}, write (1) how they text and (2) their usual daily routine, fitting who they are and the current world.${card ? `\n${card}` : ''}
-"style" must come from their personality, and covers: slang or formal, spelling mistakes, punctuation and capitals, abbreviations, emojis, whether they send photos or voice messages, short or long messages, one at a time or several in a row, how fast they engage.
+    const ask = () => llm(`[OOC: For ${name}, write (1) how they text and (2) their usual daily routine, fitting who they are and the current world.${card ? `\n${card}` : ''}
+"style" must come from their personality, and covers: slang or formal, spelling mistakes, punctuation and capitals, abbreviations, emojis, whether they send photos or voice messages, short or long messages, one at a time or several in a row, how fast they engage. End it with 3 short example texts written exactly that way, in the language {{user}} writes in.
 The routine covers the whole 24 hours, sleep included. Sleeping is offline.
-Answer with JSON only: {"style":"a few sentences","blocks":[{"from":"07:00","to":"08:00","activity":"short description","status":"online, idle, busy or offline"}]}]`, { maxTokens: 1200 });
-    const data = parseJson(raw);
+Answer with JSON only: {"style":"a few sentences","blocks":[{"from":"07:00","to":"08:00","activity":"short description","status":"online, idle, busy or offline"}]}]`, { maxTokens: 6000 });
+    // Models that think first can run out of room: one more try before giving up.
+    let data = parseJson(await ask());
+    if (!String(data?.style ?? '').trim()) data = parseJson(await ask());
+    if (!String(data?.style ?? '').trim()) globalThis.toastr?.warning(`Couldn't write how ${name} texts. Open the card icon in the conversation and press "Create again".`, 'Phone');
     const style = String(data?.style ?? '').trim();
     const blocks = (data?.blocks ?? []).map(b => ({
         from: minutes(b.from), to: minutes(b.to), activity: String(b.activity ?? '').slice(0, 80),
@@ -101,8 +104,8 @@ export function realismNote(name) {
     const known = soundNames(name);
     const roll = galleryOf(name);
     const time = new Date().toTimeString().slice(0, 5);
-    return `[Realism, overrides anything above: it is ${time}.${b ? ` ${name} is currently: ${b.activity}.` : ''}${style ? `\nHow ${name} texts, follow it closely: ${style}` : ''}
-Reply like a real person on their phone, not like a story: no narration, no speeches. How many messages, how long and in what tone depend on this style, on what they are doing right now and on what was sent. Put each separate message on its own line. To send a photo: <sms from="${name}" image="what it shows">optional caption</sms>. A photo is taken right now where you are, so the description says the place and what you are wearing there; if you send one you already have instead, add saved="true" and say so in the caption.${roll.length ? ` Already in your gallery (to send one, copy its description exactly into image): ${roll.map(d => `"${d}"`).join('; ')}.` : ''} To send a voice message: <sms from="${name}" voice="true">the words they say</sms>. Only if noises would really be heard where they are, add sounds="rain, dog barking" (up to 3 short English names).${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''}]`;
+    return `[Realism, overrides anything above: it is ${time}.${b ? ` ${name} is currently: ${b.activity}.` : ''}${style ? `\nHow ${name} texts. Write exactly like this from the very first message (spelling, punctuation, length, slang), this matters more than the card's way of narrating: ${style}` : ''}
+Reply like a real person on their phone, not like a story: no narration, no speeches. How many messages, how long and in what tone depend on this style, on what they are doing right now and on what was sent. Put each separate message on its own line. To send a photo: <sms from="${name}" image="what it shows">optional caption</sms>. A photo is taken right now where you are, so the description says the place and what you are wearing there; if you send one you already have instead, add saved="true" and say so in the caption.${roll.length ? ` Already in your gallery (to send one, copy its description exactly into image): ${roll.map(d => `"${d}"`).join('; ')}.` : ''} A voice message (French: "vocal") is NOT a phone call: when asked for one, never use <call>, send <sms from="${name}" voice="true">the words they say</sms>. Only if noises would really be heard where they are, add sounds="rain, dog barking" (up to 3 short English names).${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''}]`;
 }
 
 export function realisticOn() {
