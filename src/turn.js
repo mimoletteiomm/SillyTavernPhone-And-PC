@@ -8,7 +8,7 @@
 // Phone-only roleplay always delivers instantly and asks the model to keep the
 // whole story on the phone.
 import { changed, chatCharacters, commitPending, ctx, findGroup, isFree, isUser, money, nextId, pendingItems, promptText, queueItem, saveState, settings, state, sub, userName, isChatCharacter } from './core.js';
-import { cardFor } from './context.js';
+import { cardFor, freeWorld } from './context.js';
 import { updateInjection } from './inject.js';
 import { llm } from './llm.js';
 import { currentBlock, ensureSchedule, prepareFreeCard, realismNote, realisticOn, replyDelay } from './realism.js';
@@ -219,7 +219,8 @@ async function answer(target, what, sentIds) {
     for (const n of outsiders) await prepareFreeCard(n);
     const cards = outsiders.map(cardFor).filter(Boolean);
     const note = realisticOn() && !group ? realismNote(target.contact) : '';
-    const raw = await llm([prompt, ...cards, note].filter(Boolean).join('\n\n'), { asCharacter: group ? null : target.contact, maxTokens: Number(settings().replyTokens) || 600 });
+    const world = isFree() ? freeWorld() : '';
+    const raw = await llm([prompt, ...cards, world, note].filter(Boolean).join('\n\n'), { asCharacter: group ? null : target.contact, maxTokens: Number(settings().replyTokens) || 600 });
     const reply = normaliseReply(raw, target);
     state().items.filter(x => sentIds.includes(x.id)).forEach(x => {
         x.seen = true;

@@ -1,5 +1,6 @@
 import { changed, ctx, ensureGroup, findGroup, liveItems, people, queueItem, saveState, settings, state, userName, freeSession, setFree, freeBook, newWorld, deleteWorld, saveSettings } from '../core.js';
-import { currentBlock, ensureSchedule, realisticOn, STATUS_LABEL } from '../realism.js';
+import { fullCard } from '../context.js';
+import { currentBlock, freeCardText, setFreeCardText, ensureSchedule, realisticOn, STATUS_LABEL } from '../realism.js';
 import { autoImages } from '../images.js';
 import { isInstant, isPhoneOnly, rememberContact, sendTurn } from '../turn.js';
 import { updateInjection } from '../inject.js';
@@ -282,8 +283,14 @@ export function renderThread(app, contact, { title = null, accent = '' } = {}) {
         <textarea class="stp-input stp-textarea" rows="6" data-draft="${esc(styleKey)}" placeholder="Created with your first message. You can also write it yourself.">${esc(ui.drafts[styleKey] ?? state().styles?.[norm(contact)] ?? '')}</textarea>
         <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="style-save" data-contact="${esc(contact)}">Save</button>
         <button class="stp-btn stp-btn-soft stp-btn-sm" data-act="style-redo" data-contact="${esc(contact)}">Create again</button>
+        ${keptCard}
         ${routine ? `<label>Daily routine</label>${routine}` : ''}
     </div>` : '';
+    const keptKey = `kept:${norm(contact)}`;
+    const original = freeSession() ? fullCard(contact) : null;
+    const keptCard = original ? `<label>What free mode keeps from ${esc(contact)}</label>
+        <textarea class="stp-input stp-textarea" rows="6" data-draft="${esc(keptKey)}" placeholder="Created with your first message.">${esc(ui.drafts[keptKey] ?? freeCardText(contact, original))}</textarea>
+        <button class="stp-btn stp-btn-primary stp-btn-sm" data-act="kept-save" data-contact="${esc(contact)}">Save</button>` : '';
     const actions = (personal ? iconBtn('fa-solid fa-id-card', 'style-toggle', 'Texting style and routine') : '')
         + (app === 'messages' ? iconBtn('fa-solid fa-phone', 'msg-call', `Call ${contact}`, `data-contact="${esc(contact)}"`) : '')
         + iconBtn('fa-regular fa-trash-can', 'msg-delete-thread', 'Delete conversation', `data-app="${app}" data-contact="${esc(contact)}"`);
@@ -333,6 +340,13 @@ export default {
         return renderList();
     },
     actions: {
+        'kept-save': el => {
+            const key = `kept:${norm(el.dataset.contact)}`;
+            if (ui.drafts[key] !== undefined) setFreeCardText(el.dataset.contact, ui.drafts[key]);
+            delete ui.drafts[key];
+            changed();
+            toastr.success('Saved.', 'Free mode');
+        },
         'style-toggle': () => {
             ui.params.showStyle = !ui.params.showStyle;
             changed();

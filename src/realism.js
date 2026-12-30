@@ -21,6 +21,13 @@ export async function prepareFreeCard(name) {
     saveSettings();
 }
 
+export function setFreeCardText(name, text) {
+    const card = fullCard(name);
+    if (!card) return;
+    (settings().freeCards ??= {})[`${norm(name)}:${hashString(card)}`] = String(text).trim();
+    saveSettings();
+}
+
 export function freeCardText(name, card) {
     return settings().freeCards?.[`${norm(name)}:${hashString(card)}`] ?? '';
 }
@@ -51,7 +58,7 @@ export async function ensureSchedule(name) {
     await prepareFreeCard(name);
     const card = freeSession() ? freeCardText(name, fullCard(name) ?? '') : fullCard(name);
     const raw = await llm(`[OOC: For ${name}, write (1) how they text and (2) their usual daily routine, fitting who they are and the current world.${card ? `\n${card}` : ''}
-"style" covers: slang or formal, spelling mistakes, punctuation and capitals, abbreviations, emojis, whether they send photos or voice messages, short or long messages, one at a time or several in a row, how fast they engage.
+"style" must come from their personality, and covers: slang or formal, spelling mistakes, punctuation and capitals, abbreviations, emojis, whether they send photos or voice messages, short or long messages, one at a time or several in a row, how fast they engage.
 The routine covers the whole 24 hours, sleep included. Sleeping is offline.
 Answer with JSON only: {"style":"a few sentences","blocks":[{"from":"07:00","to":"08:00","activity":"short description","status":"online, idle, busy or offline"}]}]`, { maxTokens: 1200 });
     const data = parseJson(raw);

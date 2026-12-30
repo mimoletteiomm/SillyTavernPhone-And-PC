@@ -79,7 +79,7 @@ export function storyContext(focus = null) {
 /** What a free-mode phone knows about its world. */
 export function freeWorld() {
     const world = String(freeSession()?.world ?? '').trim();
-    return `[This phone is not tied to any story chat. ${world ? `The world and situation, as ${userName()} describes it: ${world}` : 'No world is described: keep to what the character cards say.'}]`;
+    return `[This phone is not tied to any story chat. ${world ? `THE WORLD, which replaces every character's original setting, job and daily life: ${world}\nEveryone lives in this world now and talks, acts and texts accordingly. Nothing from their original world exists.` : 'No world is described: keep to what the character cards say.'}]`;
 }
 
 function storyBase(focus) {
