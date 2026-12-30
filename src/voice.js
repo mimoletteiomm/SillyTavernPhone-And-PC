@@ -232,7 +232,7 @@ export function voiceBubble(it, textHtml) {
     return `<div class="stp-bubble stp-voice" data-act="voice-play" data-id="${esc(it.id)}"><span class="stp-voice-play"><i class="fa-solid ${icon}"></i></span><span class="stp-voice-wave">${bars}</span><span class="stp-voice-time">0:${String(secs).padStart(2, '0')}</span></div>
         <div class="stp-voice-text">“${textHtml}”</div>
         <div class="stp-chips">${sounds.map(n => `<button class="stp-chip" data-act="voice-sound-remove" data-id="${esc(it.id)}" data-name="${esc(n)}" title="Remove this sound">🔊 ${esc(n)} ✕</button>`).join('')}${sounds.length < MAX_SOUNDS ? `<button class="stp-chip" data-act="voice-sound-add" data-id="${esc(it.id)}">+ sound</button>` : ''}</div>
-        ${soundProblems.get(String(it.id)) ? `<div class="stp-voice-text">⚠️ Background sound failed. ${esc(soundProblems.get(String(it.id)))}</div>` : ''}
+        ${soundProblems.get(String(it.id)) ? `<div class="stp-voice-text">⚠️ Background sound failed. ${esc(soundProblems.get(String(it.id)))}</div>` : ''}`;
 }
 
 let voiceList = null;
