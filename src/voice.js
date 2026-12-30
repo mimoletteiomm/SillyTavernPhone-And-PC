@@ -110,6 +110,9 @@ async function sound(name, contact) {
 let ac = null;
 let playing = null; // { id, nodes, voiceGain, ambience: [{ gain, key, volume }] }
 let loading = null;
+// Said on screen, not only in a toast that can end up hidden behind the phone.
+const soundProblems = new Map();
+let testResult = '';
 
 const level = percent => Math.max(0, Number(percent) || 0) / 100;
 
@@ -121,8 +124,13 @@ async function chooseSounds(it, who) {
     const known = soundNames(who);
     // Loaded here: a top-level import would loop back to the apps that import this file.
     const { llm } = await import('./llm.js');
-    const out = await llm(`${who} records a voice message${block ? ` while: ${block.activity}` : ''}. They say: "${it.text.slice(0, 500)}"\nName 1 or 2 background noises heard behind their voice, in short plain English, separated by commas.${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''} Answer with the names only.`, { raw: true, maxTokens: 2000 });
-    it.sounds = soundList(String(out).split('\n').filter(Boolean).pop()?.replace(/[.*]/g, '')).slice(0, 2).join(', ');
+    let out = '';
+    try {
+        out = await llm(`${who} records a voice message${block ? ` while: ${block.activity}` : ''}. They say: "${it.text.slice(0, 500)}"\nName 1 or 2 background noises heard behind their voice, in short plain English, separated by commas.${known.length ? ` Reuse these names when they fit: ${known.join(', ')}.` : ''} Answer with the names only.`, { raw: true, maxTokens: 2000 });
+    } catch (e) {
+        console.warn('[Phone] could not choose a background sound', e);
+    }
+    it.sounds = soundList(String(out).split('\n').filter(Boolean).pop()?.replace(/[.*]/g, '')).slice(0, 2).join(', ') || 'quiet room ambience';
     saveState();
 }
 
@@ -196,21 +204,17 @@ async function play(id) {
         const text = it.text.replace(/\*/g, '').slice(0, 1200);
         const voice = await speech(voiceFor(who), text);
         const sounds = [];
-        // Never set (not the same as removed by hand): choose them now.
-        if (it.dir === 'in' && it.sounds === undefined) {
-            try {
-                await chooseSounds(it, who);
-            } catch (e) {
-                toastr.warning(`No ambient sound: ${e?.message ?? e}`, 'Phone');
-            }
-        }
+        // None named, and not removed by hand: choose them now.
+        if (it.dir === 'in' && !soundList(it.sounds).length && !it.noSounds) await chooseSounds(it, who);
+        const problems = [];
         for (const name of soundList(it.sounds)) {
             try {
                 sounds.push(await sound(name, who));
             } catch (e) {
-                toastr.warning(`Sound "${name}" skipped: ${e?.message ?? e}`, 'Phone');
+                problems.push(`${name}: ${e?.message ?? e}`);
             }
         }
+        soundProblems.set(String(it.id), problems.join(' · '));
         await start(id, voice, sounds);
     } finally {
         loading = null;
@@ -227,7 +231,8 @@ export function voiceBubble(it, textHtml) {
     const sounds = soundList(it.sounds);
     return `<div class="stp-bubble stp-voice" data-act="voice-play" data-id="${esc(it.id)}"><span class="stp-voice-play"><i class="fa-solid ${icon}"></i></span><span class="stp-voice-wave">${bars}</span><span class="stp-voice-time">0:${String(secs).padStart(2, '0')}</span></div>
         <div class="stp-voice-text">“${textHtml}”</div>
-        <div class="stp-chips">${sounds.map(n => `<button class="stp-chip" data-act="voice-sound-remove" data-id="${esc(it.id)}" data-name="${esc(n)}" title="Remove this sound">🔊 ${esc(n)} ✕</button>`).join('')}${sounds.length < MAX_SOUNDS ? `<button class="stp-chip" data-act="voice-sound-add" data-id="${esc(it.id)}">+ sound</button>` : ''}</div>`;
+        <div class="stp-chips">${sounds.map(n => `<button class="stp-chip" data-act="voice-sound-remove" data-id="${esc(it.id)}" data-name="${esc(n)}" title="Remove this sound">🔊 ${esc(n)} ✕</button>`).join('')}${sounds.length < MAX_SOUNDS ? `<button class="stp-chip" data-act="voice-sound-add" data-id="${esc(it.id)}">+ sound</button>` : ''}</div>
+        ${soundProblems.get(String(it.id)) ? `<div class="stp-voice-text">⚠️ Background sound failed. ${esc(soundProblems.get(String(it.id)))}</div>` : ''}
 }
 
 let voiceList = null;
@@ -251,6 +256,8 @@ export function voiceSettingsCard() {
         ${slider('Ambient sounds volume', s.ambienceVolume, 'data-voice-set="ambienceVolume"')}
         <label>Who speaks with which voice</label>
         ${names.map(n => `<div class="stp-row-2"><span>${esc(n)}</span><select class="stp-input" data-voice-who="${esc(voiceKey(n))}">${options(voiceFor(n))}</select></div>`).join('')}
+        <button class="stp-btn stp-btn-soft stp-btn-sm" data-act="voice-check">Test background sounds (rain)</button>
+        ${testResult ? `<div class="stp-small">${esc(testResult)}</div>` : ''}
         <label>My sounds</label>
         ${(library ?? []).map(x => `<div>
             <div class="stp-row-title">${esc(x.name)} <span class="stp-muted stp-small">${x.owner ? `only ${esc(x.owner)}` : 'shared with everyone'}</span></div>
@@ -320,11 +327,31 @@ export const voiceActions = {
         await loadVoices();
         toastr.success(`${voiceList.length} voices found.`, 'Phone');
     }),
-    'voice-sound-remove': el => editSounds(el.dataset.id, list => list.filter(n => n !== el.dataset.name)),
+    'voice-sound-remove': el => {
+        const it = itemById(el.dataset.id);
+        if (it && soundList(it.sounds).length === 1) it.noSounds = true;
+        editSounds(el.dataset.id, list => list.filter(n => n !== el.dataset.name));
+    },
+    'voice-check': async () => {
+        wake();
+        testResult = 'Testing…';
+        changed();
+        try {
+            const x = await sound('rain', '');
+            await start(`test:${x.key}`, null, [x]);
+            testResult = '✅ It works: you should hear rain now.';
+        } catch (e) {
+            testResult = `❌ ${e?.message ?? e}`;
+        }
+        changed();
+    },
     'voice-sound-add': safely(async el => {
         const c = SillyTavern.getContext();
         const value = await c.callGenericPopup('Which background sound? (in English, e.g. rain, dog barking)', c.POPUP_TYPE.INPUT, '');
-        if (value) editSounds(el.dataset.id, list => soundList([...list, value].join(',')));
+        if (!value) return;
+        const it = itemById(el.dataset.id);
+        if (it) delete it.noSounds;
+        editSounds(el.dataset.id, list => soundList([...list, value].join(',')));
     }),
     'voice-test': safely(async el => {
         wake();
