@@ -1,8 +1,10 @@
 // Locate, Photos, Notes.
-import { cast, changed, isUser, liveItems, nextId, saveState, state } from '../core.js';
+import { cast, changed, isUser, liveItems, nextId, saveSettings, saveState, settings, state, userName } from '../core.js';
 import { isBusy, locate } from '../gen.js';
-import { avatar, empty, header, iconBtn, input, photo, tabs, textarea } from '../ui/kit.js';
+import { avatar, button, empty, header, iconBtn, input, moreButton, photo, tabs, textarea } from '../ui/kit.js';
 import { clearDrafts, navigate, ui } from '../ui/state.js';
+import { currentChatImages, galleryImages, reloadGallery } from '../gallery.js';
+import { generateImage, imageAvailable, persist } from '../images.js';
 import { ago, esc, norm, seeded } from '../util.js';
 
 // --------------------------------------------------------------------- Locate
@@ -53,6 +55,35 @@ export const locateApp = {
 
 // --------------------------------------------------------------------- Photos
 
+const PAGE = 24;
+
+/** Pictures made by the image extension. */
+function myGallery() {
+    const all = galleryImages();
+    if (!all) return '<div class="stp-muted stp-pad">Loading...</div>';
+    const open = all.find(x => x.id === ui.params.open);
+    if (open) {
+        return `<img src="${esc(open.url)}" alt="" style="width:100%;border-radius:14px">
+            <div class="stp-chips">${button('Back', 'gallery-close', { small: true, variant: 'soft' })}${button('Set as wallpaper', 'gallery-wallpaper', { small: true, icon: 'fa-solid fa-image' })}</div>`;
+    }
+    const filter = ui.params.filter ?? 'all';
+    const list = filter === 'chat' ? currentChatImages(all) : filter === 'bg' ? all.filter(x => x.background) : all;
+    const shown = ui.params.shown ?? PAGE;
+    const chips = [['all', 'All'], ['chat', 'This chat'], ['bg', 'Backgrounds']]
+        .map(([id, label]) => `<button class="stp-chip ${filter === id ? 'stp-active' : ''}" data-act="gallery-filter" data-id="${id}">${label}</button>`).join('');
+    const tiles = list.slice(0, shown).map(x => `<img src="${esc(x.url)}" alt="" loading="lazy" data-act="gallery-open" data-id="${esc(x.id)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px">`).join('');
+    return `<div class="stp-chips">${chips}<button class="stp-chip" data-act="gallery-reload">⟳ Refresh</button></div>
+        ${list.length ? `<div class="stp-gallery">${tiles}</div>${list.length > shown ? moreButton('gallery-more', false) : ''}` : empty('fa-regular fa-images', 'No pictures here', 'Pictures made by Opus Pro on this device show up here.')}`;
+}
+
+function createBox() {
+    return `<div class="stp-card stp-form">
+        <label>Create a picture</label>
+        ${textarea('photo:new', 'Describe it...', { rows: 3 })}
+        ${button('Create', 'photo-create', { small: true, icon: 'fa-solid fa-wand-magic-sparkles' })}
+    </div>`;
+}
+
 export const photosApp = {
     id: 'photos',
     label: 'Photos',
@@ -61,14 +92,64 @@ export const photosApp = {
     group: 'Life',
     render() {
         const tab = ui.params.tab ?? 'all';
+        const tabList = [{ id: 'all', label: 'All' }, { id: 'received', label: 'Received' }, { id: 'yours', label: 'Yours' }, { id: 'gallery', label: 'Gallery' }];
+        if (tab === 'gallery') {
+            return `${header('Photos', { large: true })}${tabs(tabList, tab)}<div class="stp-scroll" data-scroll="photos:gallery">${myGallery()}</div>`;
+        }
         let list = liveItems().filter(x => x.image && x.app !== 'rated' && x.kind !== 'search').sort((a, b) => b.time - a.time);
         if (tab === 'received') list = list.filter(x => !isUser(x.from) && x.kind === 'sms');
         if (tab === 'yours') list = list.filter(x => isUser(x.from));
         return `${header('Photos', { large: true })}
-            ${tabs([{ id: 'all', label: 'All' }, { id: 'received', label: 'Received' }, { id: 'yours', label: 'Yours' }], tab)}
+            ${tabs(tabList, tab)}
             <div class="stp-scroll" data-scroll="photos:${tab}">
+                ${tab === 'yours' ? createBox() : ''}
                 ${list.length ? `<div class="stp-gallery">${list.map(it => photo(it, 'stp-photo-tile')).join('')}</div>` : empty('fa-regular fa-images', 'No photos yet', 'Photos people send you and photos you post show up here.')}
             </div>`;
+    },
+    actions: {
+        'gallery-filter': el => {
+            ui.params.filter = el.dataset.id;
+            ui.params.shown = PAGE;
+            changed();
+        },
+        'gallery-more': () => {
+            ui.params.shown = (ui.params.shown ?? PAGE) + PAGE;
+            changed();
+        },
+        'gallery-reload': () => reloadGallery(),
+        'gallery-open': el => {
+            ui.params.open = el.dataset.id;
+            changed();
+        },
+        'gallery-close': () => {
+            ui.params.open = null;
+            changed();
+        },
+        'gallery-wallpaper': async () => {
+            const picture = galleryImages()?.find(x => x.id === ui.params.open);
+            if (!picture) return;
+            try {
+                settings().customWallpaper = await persist(picture.url);
+                settings().wallpaper = 'custom';
+                saveSettings();
+                changed();
+                toastr.success('Wallpaper changed.', 'Photos');
+            } catch (e) {
+                toastr.error(String(e?.message ?? e), 'Photos');
+            }
+        },
+        'photo-create': () => {
+            const desc = String(ui.drafts['photo:new'] ?? '').trim();
+            if (!desc) return toastr.info('Describe the picture first.', 'Photos');
+            if (!imageAvailable()) return toastr.info('Set up image generation first (phone Settings).', 'Photos');
+            const st = state();
+            const item = { id: nextId(st), kind: 'photo', from: userName(), image: desc, source: 'user', status: 'sent', read: true, anchor: null, time: Date.now() };
+            st.items.push(item);
+            clearDrafts('photo:new');
+            saveState();
+            changed();
+            generateImage(item.id);
+        },
     },
 };
 

@@ -126,7 +126,7 @@ async function uploadBase64(b64, format = 'png') {
 }
 
 /** data: URLs are stored as files so chats stay small. */
-async function persist(url) {
+export async function persist(url) {
     const m = String(url).match(/^data:image\/([a-z+]+);base64,(.+)$/i);
     if (!m) return url;
     const format = m[1].toLowerCase().replace('jpeg', 'jpg').replace('svg+xml', 'svg');
