@@ -143,7 +143,7 @@ export const defaultSettings = {
     imageAppearance: true,
     imagePrompt: '{{desc}}, candid smartphone photo',
     imageCommand: '/imagine quiet=true {{prompt}}',
-    adoptChatImages: true,
+    adoptChatImages: false,
     pollinationsModel: 'flux',
     openaiEndpoint: 'https://api.openai.com/v1/images/generations',
     openaiKey: '',
@@ -185,6 +185,11 @@ export function settings() {
     if (!s.autoImagesAsked) {
         s.imageAuto = 'off';
         s.autoImagesAsked = true;
+    }
+    // Borrowing the chat's illustrations put unrelated pictures in texts: turn it off once.
+    if (!s.ownPhotos) {
+        s.adoptChatImages = false;
+        s.ownPhotos = true;
     }
     // v0.1 stored these at the top level.
     if (typeof s.instructions === 'string' && s.instructions && !s.prompts.instructions && s.instructions !== DEFAULT_PROMPTS.instructions) {

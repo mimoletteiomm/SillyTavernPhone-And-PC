@@ -6,6 +6,7 @@
 //
 //   window.stPhone.registerImageProvider('my-id', 'My generator', async (prompt, info) => url);
 //
+import { currentBlock } from './realism.js';
 import { changed, ctx, findById, isUser, liveItems, saveState, settings, sub } from './core.js';
 import { norm, sameName, seeded } from './util.js';
 
@@ -211,7 +212,9 @@ async function runProvider(provider, prompt, target) {
     }
     if (provider.startsWith('ext:')) {
         const p = external.get(provider.slice(4));
-        const result = await p.fn(prompt, { target: structuredClone(target), chatId: c.getCurrentChatId(), useRefs: !!s.imageRefs });
+        const result = await p.fn(prompt, { target: structuredClone(target), chatId: c.getCurrentChatId(), useRefs: !!s.imageRefs,
+            // Where the sender is right now, so the picture is taken there.
+            scene: currentBlock(target.from ?? target.name)?.activity ?? '' });
         const url = extractUrl(result);
         if (!url) throw new Error(`${p.label} returned no image.`);
         return persist(url);
@@ -251,11 +254,11 @@ async function runJob({ id, chatId, provider, quiet }) {
     }
 }
 
-/** A picture this sender already has for the same description is reused for free. */
+/** The same message read twice keeps its picture; a new message always gets a new one. */
 function fromTheirGallery(target) {
     const who = target.from ?? target.name;
     if (!who || target.imageSeed) return '';
-    return liveItems().find(x => x !== target && x.imageUrl && sameName(x.from ?? x.name, who) && norm(x.image) === norm(target.image))?.imageUrl ?? '';
+    return liveItems().find(x => x !== target && x.imageUrl && x.anchor?.mesId === target.anchor?.mesId && sameName(x.from ?? x.name, who) && norm(x.image) === norm(target.image))?.imageUrl ?? '';
 }
 
 /**
