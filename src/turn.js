@@ -7,7 +7,8 @@
 //
 // Phone-only roleplay always delivers instantly and asks the model to keep the
 // whole story on the phone.
-import { changed, chatCharacters, commitPending, ctx, findGroup, isUser, money, nextId, pendingItems, promptText, queueItem, saveState, settings, state, sub, userName } from './core.js';
+import { changed, chatCharacters, commitPending, ctx, findGroup, isUser, money, nextId, pendingItems, promptText, queueItem, saveState, settings, state, sub, userName, isChatCharacter } from './core.js';
+import { cardFor } from './context.js';
 import { updateInjection } from './inject.js';
 import { llm } from './llm.js';
 import { APP_NAMES, hasTags } from './parse.js';
@@ -231,7 +232,10 @@ export async function deliverNow() {
             members: group ? group.members.join(', ') : '',
             what: outboxTranscript(committed).replace(/\*\*/g, ''),
         });
-        const raw = await llm(prompt, { asCharacter: group ? null : target.contact, maxTokens: Number(settings().replyTokens) || 600 });
+        // A contact who isn't part of this chat still needs their own card to sound like themselves.
+        const outsiders = (group ? group.members : [target.contact]).filter(n => !isChatCharacter(n));
+        const cards = outsiders.slice(0, 3).map(cardFor).filter(Boolean);
+        const raw = await llm([prompt, ...cards].join('\n\n'), { asCharacter: group ? null : target.contact, maxTokens: Number(settings().replyTokens) || 600 });
         const reply = normaliseReply(raw, target);
         const outgoing = committed.filter(x => x.kind === 'sms' && sameName(x.contact, target.contact));
         outgoing.forEach(x => {

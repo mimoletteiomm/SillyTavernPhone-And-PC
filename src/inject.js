@@ -33,6 +33,7 @@ export function updateInjection() {
     if (s.injectInstructions && !quiet) {
         const text = promptText('instructions');
         if (text.trim()) parts.push(sub(text));
+        parts.push(`[Contacts: when a story character becomes close to ${user}, or they exchange numbers, add <contact name="Their name"/> once at the end of your reply. Never for passers-by.]`);
         if (s.adultApps) {
             const adult = promptText('instructionsAdult');
             if (adult.trim()) parts.push(sub(adult));

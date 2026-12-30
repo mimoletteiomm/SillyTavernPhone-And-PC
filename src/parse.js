@@ -3,7 +3,7 @@ import { ctx, ensureGroup, isUser, liveItems, makeAnchor, money, nextId, saveSta
 import { wrapPlainReply } from './turn.js';
 import { hashString, norm, sameName, str, toMoney } from './util.js';
 
-const TAGS = 'sms|text|call|post|anon|search|pay|request|order|location|react|plan|silent';
+const TAGS = 'sms|text|call|post|anon|search|pay|request|order|location|react|plan|silent|contact';
 const TAG_RE = new RegExp(`<(${TAGS})\\b([^>]*?)(?:\\/>|>([\\s\\S]*?)<\\/\\1\\s*>)`, 'gi');
 
 export const APP_NAMES = { x: 'X', instagram: 'Instagram', reddit: 'Reddit', rated: 'Rated' };
@@ -138,6 +138,12 @@ export function processMessage(mesId) {
                 const withList = String(a.with || '').split(',').map(x => x.trim()).filter(Boolean).map(x => (isUser(x) ? user : x));
                 found.push({ kind: 'plan', from, text: title, when: a.when || a.time || '', with: withList });
                 return mode() === 'none' ? '' : `*📅 ${from} planned: ${title}${a.when ? ` (${a.when})` : ''}.*`;
+            }
+            case 'contact': {
+                // A story character {{user}} has grown close to joins the address book.
+                const name = a.name || body;
+                if (name && !isUser(name)) found.push({ kind: 'contact', from: name });
+                return '';
             }
             case 'silent':
                 return '';

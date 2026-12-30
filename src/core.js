@@ -63,6 +63,8 @@ export const defaultSettings = {
     revealAnon: false,
     // prompts (overrides of DEFAULT_PROMPTS, by key)
     prompts: {},
+    // contacts chosen from the character library, kept per persona
+    personaContacts: {},
     // window positions
     devicePos: null,
     launcherPos: null,
@@ -448,6 +450,24 @@ export function isChatCharacter(name) {
     return chatCharacters().some(n => sameName(n, name));
 }
 
+/** Characters {{user}}'s current persona picked as contacts (kept across chats). */
+export function myContacts() {
+    const p = persona();
+    const all = settings().personaContacts ??= {};
+    return all[p.avatarId || p.name] ??= [];
+}
+
+/** Adds (or removes) characters from the current persona's contacts. */
+export function setMyContacts(names, on) {
+    const list = myContacts();
+    for (const name of names) {
+        const i = list.findIndex(x => sameName(x, name));
+        if (on && i < 0) list.push(name);
+        if (!on && i >= 0) list.splice(i, 1);
+    }
+    saveSettings();
+}
+
 /** Everyone {{user}} knows: chat characters, saved contacts and anyone who texted, paid, called… */
 export function people() {
     const out = [];
@@ -456,6 +476,7 @@ export function people() {
     };
     chatCharacters().forEach(add);
     const st = state();
+    myContacts().forEach(add);
     st.contacts.forEach(add);
     Object.keys(st.profiles).forEach(add);
     for (const it of liveItems()) {

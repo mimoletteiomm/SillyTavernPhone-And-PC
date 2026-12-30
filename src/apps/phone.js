@@ -1,7 +1,7 @@
-import { changed, liveItems, people, saveState } from '../core.js';
-import { avatar, empty, header, iconBtn, tabs } from '../ui/kit.js';
+import { changed, ctx, liveItems, myContacts, people, saveState, setMyContacts } from '../core.js';
+import { avatar, button, empty, header, iconBtn, tabs } from '../ui/kit.js';
 import { navigate, ui } from '../ui/state.js';
-import { ago, esc, fmt } from '../util.js';
+import { ago, esc, fmt, sameName } from '../util.js';
 import { queueCall } from './messages.js';
 
 function calls() {
@@ -28,6 +28,28 @@ function callRow(c) {
     </div>`;
 }
 
+/** Character names in the library, optionally only those with one SillyTavern tag (a "universe"). */
+function library(tagId) {
+    const c = ctx();
+    const names = (c.characters ?? [])
+        .filter(ch => !tagId || c.tagMap?.[ch.avatar]?.includes(tagId))
+        .map(ch => ch.name);
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
+function picker() {
+    const c = ctx();
+    const used = new Set(Object.values(c.tagMap ?? {}).flat());
+    const tags = (c.tags ?? []).filter(t => used.has(t.id));
+    const tag = ui.params.tag ?? '';
+    const names = library(tag);
+    const mine = myContacts();
+    const chip = (active, act, attrs, inner) => `<button class="stp-chip ${active ? 'stp-active' : ''}" data-act="${act}" ${attrs}>${inner}</button>`;
+    return `${tags.length ? `<div class="stp-chips">${chip(!tag, 'contact-tag', 'data-tag=""', '<span>All</span>')}${tags.map(t => chip(tag === t.id, 'contact-tag', `data-tag="${esc(t.id)}"`, `<span>${esc(t.name)}</span>`)).join('')}</div>` : ''}
+        <div class="stp-chips">${button('Add all shown', 'contact-all', { small: true })}${button('Done', 'contact-picker', { small: true, variant: 'soft' })}</div>
+        <div class="stp-chips">${names.map(n => chip(mine.some(x => sameName(x, n)), 'contact-toggle', `data-name="${esc(n)}"`, `${avatar(n, 'xs')}<span>${esc(n)}</span>`)).join('')}</div>`;
+}
+
 function render() {
     const tab = ui.params.tab ?? 'recents';
     const list = calls();
@@ -49,6 +71,8 @@ function render() {
                 <div class="stp-vm-text">“${fmt(v.text)}”</div>
             </div>`).join('')
             : empty('fa-solid fa-voicemail', 'No voicemail');
+    } else if (ui.params.picking) {
+        body = picker();
     } else {
         const ppl = people();
         body = ppl.length
@@ -60,6 +84,7 @@ function render() {
                 ${iconBtn('fa-solid fa-phone', 'call', `Call ${n}`, `data-name="${esc(n)}"`)}
             </div>`).join('')}</div>`
             : empty('fa-regular fa-address-book', 'No contacts yet');
+        body = `<div class="stp-chips">${button('Add my characters', 'contact-picker', { small: true, icon: 'fa-solid fa-user-plus' })}</div>${body}`;
     }
     return `${header('Phone', { large: true })}
         ${tabs([{ id: 'recents', label: 'Recents' }, { id: 'contacts', label: 'Contacts' }, { id: 'voicemail', label: 'Voicemail' }], tab)}
@@ -77,6 +102,23 @@ export default {
     actions: {
         call: el => {
             queueCall(el.dataset.name);
+            changed();
+        },
+        'contact-picker': () => {
+            ui.params.picking = !ui.params.picking;
+            changed();
+        },
+        'contact-tag': el => {
+            ui.params.tag = el.dataset.tag;
+            changed();
+        },
+        'contact-toggle': el => {
+            const name = el.dataset.name;
+            setMyContacts([name], !myContacts().some(x => sameName(x, name)));
+            changed();
+        },
+        'contact-all': () => {
+            setMyContacts(library(ui.params.tag), true);
             changed();
         },
         'pay-to': el => navigate('pay', 'send', { to: el.dataset.name, mode: 'pay' }),
