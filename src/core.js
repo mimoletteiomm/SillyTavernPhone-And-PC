@@ -223,7 +223,7 @@ export function listPersonas() {
             // Several personas can share a name: the title or description tells them apart.
             const info = ctx().powerUserSettings?.persona_descriptions?.[id] ?? {};
             const hint = String(info.title || info.description || '').replace(/\s+/g, ' ').trim();
-            return { id, name: String(name || id), hint: hint.length > 24 ? `${hint.slice(0, 24).trim()}…` : hint };
+            return { id, name: String(name || id), avatar: ctx().getThumbnailUrl?.('persona', id) ?? `User Avatars/${id}`, hint: hint.length > 24 ? `${hint.slice(0, 24).trim()}…` : hint };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
 }

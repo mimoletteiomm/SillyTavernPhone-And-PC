@@ -6484,3 +6484,16 @@
 #stp-device.stp-skin-sakura .stp-owner-switch:not(.stp-theirs) { color: var(--text); background: rgba(255, 255, 255, 0.7); text-shadow: none; }
 #stp-device.stp-skin-heaven .stp-owner-switch:not(.stp-theirs) { color: var(--text); background: rgba(255, 255, 255, 0.7); text-shadow: none; }
 #stp-device.stp-skin-bunny .stp-owner-switch:not(.stp-theirs) { color: var(--text); background: rgba(255, 255, 255, 0.7); text-shadow: none; }
+
+/* Short screens: smaller clock and icons so the last app names stay visible. */
+@media (max-height: 820px) {
+    #stp-device .stp-home { padding-top: 50px; }
+    #stp-device .stp-home-clock { margin: 0 0 8px; }
+    #stp-device .stp-home-time { font-size: 52px; }
+    #stp-device .stp-widgets { margin-bottom: 12px; }
+    #stp-device .stp-widget { min-height: 80px; padding: 9px 12px; }
+    #stp-device .stp-home-grid { gap: 10px 6px; }
+    #stp-device .stp-home .stp-app-glyph { width: 50px; height: 50px; font-size: 23px; border-radius: 14px; }
+    #stp-device .stp-home .stp-app-icon { gap: 4px; }
+    #stp-device .stp-dock { padding: 8px 10px; }
+}

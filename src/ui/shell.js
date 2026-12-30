@@ -98,7 +98,8 @@ function homeView() {
     const grid = apps.filter(a => !DOCK.includes(a.id));
     const d = new Date();
     // Page 1: clock, widgets and the first apps; later pages hold the rest. Swipe between them.
-    const perPage = [12, 20];
+    // A character's phone also shows the "whose phone" switch and taller widgets: two rows only.
+    const perPage = [owner() ? 8 : 12, 20];
     const pages = [grid.slice(0, perPage[0])];
     for (let i = perPage[0]; i < grid.length; i += perPage[1]) pages.push(grid.slice(i, i + perPage[1]));
     const page = Math.min(ui.homePage ?? 0, pages.length - 1);

@@ -27,7 +27,7 @@ function personaPicker() {
     if (all.length < 2) return '';
     const current = persona().avatarId;
     return `${sectionLabel('Change persona (each has its own phone)')}
-        <div class="stp-chips">${all.map(p => `<button class="stp-chip ${p.id === current ? 'stp-active' : ''}" data-act="set-persona" data-id="${esc(p.id)}">${esc(p.name)}${p.hint ? ` · ${esc(p.hint)}` : ''}</button>`).join('')}</div>`;
+        <div class="stp-chips">${all.map(p => `<button class="stp-chip ${p.id === current ? 'stp-active' : ''}" data-act="set-persona" data-id="${esc(p.id)}"><img src="${esc(p.avatar)}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px">${esc(p.name)}${p.hint ? ` · ${esc(p.hint)}` : ''}</button>`).join('')}</div>`;
 }
 
 /** Who the phone belongs to: the SillyTavern persona in use. */
